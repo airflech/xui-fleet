@@ -197,9 +197,14 @@ class Fleet:
                 self.log(f"{node.name}: прежний сайт {nb['name']} больше не отвечает как нужно")
             self.log(f"{node.name}: подключения будут выглядеть как обращения к {found[1]} ({found[0]}) — сайту в той же подсети")
             self.state.update(node.name, reality_neighbor={"ip": found[0], "name": found[1], "checked": time.time()})
+        elif nb.get("ip"):
+            # The site is gone and the subnet has no other: keeping it would leave every Reality entry of the server
+            # dead. The default masking always answers; the subnet is scanned again in a day.
+            self.log(f"{node.name}: сайт маскировки {nb['name']} больше не отвечает, а другого подходящего в подсети нет — "
+                     f"перехожу на маскировку по умолчанию ({node.direct.reality.resolved()[1][0]})")
+            self.state.update(node.name, reality_neighbor={"checked": time.time(), "gone": nb.get("name")})
         else:
-            if not nb.get("ip"):
-                self.log(f"{node.name}: подходящего сайта в подсети нет — оставляю маскировку по умолчанию")
+            self.log(f"{node.name}: подходящего сайта в подсети нет — оставляю маскировку по умолчанию")
             self.state.update(node.name, reality_neighbor=dict(nb, checked=time.time()))
 
     def reload(self) -> None:
@@ -212,7 +217,13 @@ class Fleet:
             saved = self.state.get(server.name, "ssh_password")  # entered in the web UI
             if saved:
                 cfg = cfg.model_copy(update={"password": saved})
-        return SSH(server.name, server.host, cfg, self.state)
+        master = self.cfg.master
+        # Any other server that does not answer from this computer (its address blocked by the home provider,
+        # say) is reached through the master instead: the master can almost always see its own servers.
+        jump = None
+        if server.name != master.name and master.host and not master.api_url:
+            jump = lambda: self.ssh(master)  # noqa: E731
+        return SSH(server.name, server.host, cfg, self.state, jump=jump, note=self.log)
 
     @contextmanager
     def master_panel(self, provision: bool = True, wait: int = 90) -> Iterator[Panel]:
@@ -957,12 +968,15 @@ class Fleet:
         finally:
             ssh.close()
         new = self.state.get(name, "reality_neighbor") or {}
-        if not new.get("ip") or new.get("ip") == old.get("ip"):
-            raise FleetError(f"{name}: сайт маскировки не отвечает, а другого подходящего в подсети нет — "
-                             f"«Сменить маскировку» или подключения через Hysteria2")
+        if new.get("ip") == old.get("ip"):
+            raise FleetError(f"{name}: сайт маскировки {old['name']} не отвечает, но поиск снова выбрал его — "
+                             f"попробуйте «Сменить маскировку»")
+        # no other site in the subnet: _ensure_neighbor dropped the dead one, the entries take the default masking
+        to = new.get("name") or node.direct.reality.merged(self.cfg.defaults.direct.reality).resolved()[1][0]
         self.apply({name}, skip_provision=True)
-        self.state.update(name, reality_switched={"from": old.get("name"), "to": new.get("name"), "at": time.time()})
-        return (f"Готово: подключения {name} теперь маскируются под {new['name']} (прежний сайт {old['name']} пропал). "
+        self.state.update(name, reality_switched={"from": old.get("name"), "to": to, "at": time.time()})
+        how = "" if new.get("ip") else " — подходящего сайта в подсети не осталось, это маскировка по умолчанию"
+        return (f"Готово: подключения {name} теперь маскируются под {to}{how} (прежний сайт {old['name']} пропал). "
                 "Приложения подхватят это при обновлении подписки")
 
     def fix_warp(self, name: str) -> str:

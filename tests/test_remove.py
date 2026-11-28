@@ -273,7 +273,16 @@ def test_healing_reality_switches_the_site_only_when_the_old_one_is_gone(fleet, 
     msg = fleet.heal_reality("de")
     assert "new.example" in msg and applied == [{"de"}]
     assert fleet.state.get("de", "reality_switched")["to"] == "new.example"
+    # the subnet has nothing else: the dead site is dropped and the entries take the default masking —
+    # never left pointing at a site that does not answer (every Reality entry of the server would stay dead)
     monkeypatch.setattr(pv, "find_reality_neighbor", lambda ssh, exclude=(): None)
     fleet.state.update("de", reality_neighbor={"ip": "10.0.0.9", "name": "new.example", "checked": 1})
-    with pytest.raises(Exception, match="другого подходящего"):
+    msg = fleet.heal_reality("de")
+    assert "www.microsoft.com" in msg and "по умолчанию" in msg and applied[-1] == {"de"}
+    assert not fleet.state.get("de", "reality_neighbor").get("ip")
+    assert "de" not in fleet.neighbors()  # the config falls back to the default target
+    # the search picking the same dead site again is the one case left to the person
+    fleet.state.update("de", reality_neighbor={"ip": "10.0.0.9", "name": "new.example", "checked": 1})
+    monkeypatch.setattr(pv, "find_reality_neighbor", lambda ssh, exclude=(): ("10.0.0.9", "new.example"))
+    with pytest.raises(Exception, match="снова выбрал его"):
         fleet.heal_reality("de")

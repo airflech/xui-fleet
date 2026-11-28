@@ -31,7 +31,7 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "«Сайты напрямую»: свои наборы — создать, посмотреть состав, изменить, включить или выключить целиком"
+WHATS_NEW = "Сервер, недоступный с этого компьютера, настраивается через главный; если сайт маскировки пропал и замены нет — маскировка по умолчанию"
 
 
 def _last_backup(fleet: Any) -> int:

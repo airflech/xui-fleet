@@ -587,3 +587,7 @@ function renderSetupMap() {
   }[role] + (host ? '' : ' Схема заполнится, когда вы укажете адрес.');
 }
 setupStep(1);
+
+// A user's name has no spaces (it is the account in the panel): a space typed or pasted becomes a dash at once.
+$('u_name').addEventListener('input', (e) => { const i = e.target, p = i.selectionStart, v = i.value.replace(/\s/g, '-');
+  if (v !== i.value) { i.value = v; i.setSelectionRange(p, p); } });

@@ -31,7 +31,7 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "Сервер, недоступный с этого компьютера, настраивается через главный; если сайт маскировки пропал и замены нет — маскировка по умолчанию"
+WHATS_NEW = "исправления: бессрочного пользователя нельзя случайно «продлить» до месяца; на телефоне видны метки входящих и таблицы статистики"
 
 
 def _last_backup(fleet: Any) -> int:

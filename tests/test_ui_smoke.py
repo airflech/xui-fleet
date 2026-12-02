@@ -250,3 +250,29 @@ def test_direct_sites_dialog_shows_sets_with_their_contents_and_saves_new_and_ed
         assert sent[0]["entries"] == ["10.1.0.0/16"]
         browser.close()
     assert not errors, errors
+
+
+def test_an_unlimited_user_is_not_renewed_into_a_one_month_term(page_url):
+    """«+1 мес» on a user without an end date would cut «бессрочно» down to a month: the card offers no renewal then,
+    and does for a user with a date; a space typed in a new user's name becomes a dash."""
+    errors = []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1100, "height": 800})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+        expiry = {"v": 0}
+        page.route("**/api/user?*", lambda route: route.fulfill(json=dict(USER, expiry=expiry["v"])))
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.evaluate("showTab('users'); openUserInfo('alice')")
+        page.wait_for_selector("#uiBody .quick")
+        assert "Бессрочно" in page.inner_text("#uiBody .quick") and page.locator("#uiBody .quick button").count() == 0
+        expiry["v"] = 4_000_000_000_000
+        page.evaluate("document.getElementById('dlgUserInfo').close(); openUserInfo('alice')")
+        page.wait_for_selector("#uiBody .quick button")
+        assert page.locator("#uiBody .quick button").count() == 3
+        page.evaluate("document.getElementById('dlgUserInfo').close(); document.getElementById('btnAddUser').click()")
+        page.type("#u_name", "Маша телефон")
+        assert page.input_value("#u_name") == "Маша-телефон"
+        browser.close()
+    assert not errors, errors

@@ -28,7 +28,7 @@ function renderInbounds() {
     for (const i of rows) {
       const r = el('div', 'item');
       const g = el('div', 'grow');
-      const t = el('div', 'title', i.remark || i.tag || ('#' + i.id));
+      const t = el('div', 'title ititle'); t.appendChild(el('span', 'tname', i.remark || i.tag || ('#' + i.id)));
       if (i.managed) t.appendChild(el('span', 'device', 'xui-fleet'));
       if (!i.enabled) t.appendChild(el('span', 'tag bad', 'выключено'));
       else if (i.hidden) t.appendChild(el('span', 'tag', 'скрыто из подписки'));

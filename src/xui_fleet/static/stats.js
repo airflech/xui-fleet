@@ -186,7 +186,8 @@ async function loadStats() {
     trafficBars($('statDaily'), tr.days, series);
     // the numbers behind the chart
     const tt = $('statRoutes'); tt.textContent = '';
-    const th = el('div', 'arow head'); for (const t of ['Сервер', 'Через RU', 'Напрямую', 'Всего']) th.appendChild(el('span', null, t)); tt.appendChild(th);
+    const th = el('div', 'arow head'); for (const t of ['Сервер', 'Через RU', 'Напрямую', 'Всего']) th.appendChild(el('span', null, t));
+    if (names.some((x) => tr.routes[x])) tt.appendChild(th);
     const sum = (a) => a.reduce((x, y) => x + y, 0);
     for (const nm of names.filter((x) => tr.routes[x])) {
       const r = el('div', 'arow'); const nmEl = el('span', 'nm'); const sw = el('i'); sw.style.background = serverColor(nm); nmEl.appendChild(sw);

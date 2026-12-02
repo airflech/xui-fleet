@@ -25,10 +25,10 @@ function paletteItems(q) {
     if (q) {
       add('Пользователи', 'Скопировать ссылку: ' + short, 'подписка', () => copy(url, 'Подписка ' + short), 'ссылка подписка копировать ' + name);
       add('Пользователи', 'Приглашение: ' + short, 'ссылка и три шага', () => openInvite(name, url, false), 'приглашение отправить инструкция ' + name);
-      if (st) {  // the everyday one: a month more, counted from the current end (or from today if it has passed)
+      if (st && st.expiry > 0) {  // the everyday one (a user without an end date has nothing to renew): a month more, counted from the current end (or from today if it has passed)
         const end = new Date(Math.max(Date.now(), st.expiry > 0 ? st.expiry : 0));
         end.setMonth(end.getMonth() + 1); end.setHours(23, 59, 59, 0);
-        add('Пользователи', 'Продлить на месяц: ' + short, st.expiry > 0 ? 'сейчас до ' + new Date(st.expiry).toLocaleDateString('ru-RU') : 'сейчас бессрочно',
+        add('Пользователи', 'Продлить на месяц: ' + short, 'сейчас до ' + new Date(st.expiry).toLocaleDateString('ru-RU'),
           () => confirmAction('Продлить ' + short + ' до ' + end.toLocaleDateString('ru-RU') + '?', 'Подписка будет работать до конца этого дня.',
             () => userAction('/api/user/edit', { name, comment: st.comment || '', totalGb: st.quota ? +(st.quota / 1024 ** 3).toFixed(3) : 0,
               expiry: end.getTime(), enabled: true, devices: st.limitDevices || 0, ips: st.limitIp || 0 }, null,

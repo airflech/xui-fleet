@@ -147,8 +147,10 @@ function renderUserInfo(u) {
   uf.appendChild(inp('Лимит трафика, ГБ (0 — без лимита)', 'number', 'totalGb', u.quota ? +(u.quota / 1024 ** 3).toFixed(2) : 0, null, { min: '0', step: 'any' }));
   const exp = inp('Действует до (пусто — бессрочно)', 'date', 'expiry', day(u.expiry), null);
   // Renewing is the everyday action: one click, counted from the current end date (or from today if it has passed).
+  // A user without an end date has nothing to renew: «+1 мес» would turn «бессрочно» into one month.
   const quick = el('div', 'quick');
-  for (const [label, months] of [['+1 мес', 1], ['+3 мес', 3], ['+1 год', 12]]) {
+  if (!(u.expiry > 0)) quick.appendChild(el('span', 'hint', 'Бессрочно — продлевать не нужно. Чтобы ограничить, выберите дату.'));
+  else for (const [label, months] of [['+1 мес', 1], ['+3 мес', 3], ['+1 год', 12]]) {
     const b = el('button', 'btn sm', label); b.type = 'button';
     b.addEventListener('click', () => {
       const base = new Date(Math.max(Date.now(), u.expiry > 0 ? u.expiry : 0));

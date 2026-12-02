@@ -31,7 +31,7 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "Telegram: приложение сообщает и о своём — что починило само (WARP, сайт маскировки) и с каким результатом, и о несделанном бэкапе главного сервера"
+WHATS_NEW = "группы пользователей: «Пользователи» → «Группы» — например, «Друзья» получают только Германию и 50 ГБ в месяц; группу выбирают в карточке пользователя, её лимиты подставляются сами"
 
 
 def _repair_and_tell(app: Any, log: Callable[[str], None], title: str, method: str, name: str) -> Any:
@@ -598,6 +598,7 @@ class App:
         extras = ["маскировка под соседний сайт", "свой WARP"] + (["сайт-витрина"] if cfg.defaults.hardening.cover_site else [])
         return {"configured": True, "job": self.job.view(), "app": __version__, **self.profile_view(),
                 "nodes": nodes, "template": template, "templateExtras": extras,
+                "groups": [g.model_dump() for g in cfg.groups],
                 "countries": [[iso, geo.flag(iso), nm] for iso, nm in sorted(geo.COUNTRIES.items(), key=lambda x: x[1])], "version": cfg.panel.version,
                 "master": {"name": cfg.master.name, "host": cfg.master.host, "label": cfg.master.label,
                            "tls": tls.mode, "domain": tls.domain or "", "reserveDomains": list(tls.reserve_domains),

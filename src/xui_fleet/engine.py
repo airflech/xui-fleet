@@ -1767,6 +1767,13 @@ class Fleet:
         from . import stats
         with self.master_panel(provision=False) as panel:
             clients = panel.clients_with_traffic()
+            if self.cfg.groups:  # the paged list leaves out the group: it is on the full records
+                try:
+                    from .reconcile import _client_view
+                    group = {v.get("email"): v.get("group") or "" for v in map(_client_view, panel.clients())}
+                    clients = [dict(c, group=group.get(c.get("email"), "")) for c in clients]
+                except PanelError:
+                    pass
             names = stats.server_names(panel.nodes(), self.cfg.master.name)
             online, ips = panel.onlines_by_server(), panel.ips_by_server()
             service = self.cfg.clients.service_emails
@@ -1794,7 +1801,7 @@ class Fleet:
         try:
             rec = panel.client(name) or {}
             rec = rec.get("client") if isinstance(rec.get("client"), dict) else rec
-            client = dict(client, **{k: rec[k] for k in ("trafficReset", "trafficResetDay") if k in rec})
+            client = dict(client, **{k: rec[k] for k in ("trafficReset", "trafficResetDay", "group") if k in rec})
         except PanelError:
             pass
         names = stats.server_names(panel.nodes(), self.cfg.master.name)
@@ -1827,9 +1834,17 @@ class Fleet:
         if limits is not None:
             fields["limitHwid"] = stats.validate_limit(limits[0], "устройств")
             fields["limitIp"] = stats.validate_limit(limits[1], "IP-адресов")
+        if fields.get("group") and not self.cfg.group(fields["group"]):
+            raise FleetError(f"группы «{fields['group']}» нет — создайте её в «Группы»")
         self.backup_before(f"перед изменением пользователя {name}")
         with self.master_panel(provision=False) as panel:
+            before = panel.client(name) or {}
+            before_group = ((before.get("client") or before) if isinstance(before, dict) else {}).get("group") or ""
             panel.update_client(name, fields)
+            if "group" in fields and fields["group"] != before_group:
+                # The group decides the servers: give and take the entries now, not at the next «Применить».
+                from .reconcile import Reconciler, _client_view
+                Reconciler(panel, self.cfg, log=self.log).sync_client(_client_view(panel.client(name)))
             out = self._user_detail(panel, name) if detail else None
         update_user_entry(self.config_path, name, fields["comment"], round(fields["totalGB"] / 1024 ** 3, 3))
         return out

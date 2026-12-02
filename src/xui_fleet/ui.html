@@ -177,6 +177,7 @@
         <h1>Пользователи</h1>
         <span class="tag ok hidden" id="onlineTag"><span class="dot ok" style="box-shadow:none"></span><span id="onlineText"></span></span>
         <div class="spacer"></div>
+        <button class="btn" id="btnGroups"><svg class="i"><use href="#i-user"/></svg>Группы</button>
         <button class="btn primary" id="btnAddUser"><svg class="i"><use href="#i-plus"/></svg>Добавить пользователя</button>
         <div class="lead" id="usersLead">Одна ссылка-подписка содержит все подключения.</div>
       </div>
@@ -609,6 +610,35 @@
       <div class="spacer"></div><button type="button" class="btn" data-close>Закрыть</button><button class="btn primary" type="submit">Сохранить</button></div>
   </form>
 </div></dialog>
+
+<dialog id="dlgGroups" class="wide"><form id="groupsForm">
+  <div class="dlg-h"><h2>Группы пользователей</h2><p>Например, «Семья» — все серверы, «Друзья» — только Германия и 50 ГБ в месяц.
+    Группа решает, какие серверы получают её участники (подключения других серверов пропадут из их подписки),
+    и с какими лимитами начинает новый участник. Группу пользователю выбирают в его карточке.</p></div>
+  <div class="dlg-b">
+    <div id="groupRows" class="rows"></div>
+    <button type="button" class="btn sm" id="groupNew"><svg class="i"><use href="#i-plus"/></svg>Новая группа</button>
+    <div id="groupEdit" class="gedit hidden">
+      <label class="f" for="g_name">Название</label>
+      <input type="text" id="g_name" maxlength="30" placeholder="Например: Друзья">
+      <div class="f">Серверы</div>
+      <div id="g_servers" class="checks"></div>
+      <div class="hint">Ничего не отмечено — все серверы, и новые тоже.</div>
+      <div class="f">Лимиты для нового участника <span class="muted">(подставятся в карточку, их можно поменять)</span></div>
+      <div class="grid2">
+        <div><label class="f" for="g_gb">Трафик, ГБ (0 — без лимита)</label><input type="number" id="g_gb" min="0" step="any" value="0"></div>
+        <div><label class="f" for="g_reset">Сброс трафика</label><select id="g_reset">
+          <option value="never">не сбрасывать</option><option value="monthly">каждый месяц</option>
+          <option value="weekly">каждую неделю</option><option value="daily">каждый день</option></select></div>
+        <div><label class="f" for="g_dev">Устройств (0 — без лимита)</label><input type="number" id="g_dev" min="0" max="1000" value="0"></div>
+        <div><label class="f" for="g_ips">IP одновременно (0 — без лимита)</label><input type="number" id="g_ips" min="0" max="1000" value="0"></div>
+      </div>
+      <div class="gedit-f"><button type="button" class="btn sm" id="groupCancel">Отмена</button><button type="button" class="btn sm primary" id="groupOk">Готово</button></div>
+    </div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
 
 <dialog id="dlgBilling"><form id="billingForm">
   <div class="dlg-h"><h2 id="billingTitle">Оплата сервера</h2><p>Чтобы сервер не отключили за неоплату: за неделю до срока он появится в «Требует

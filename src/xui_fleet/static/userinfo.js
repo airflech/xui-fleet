@@ -144,6 +144,19 @@ function renderUserInfo(u) {
   };
   const day = (ms) => { if (!ms || ms <= 0) return ''; const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   uf.appendChild(inp('Комментарий', 'text', 'comment', u.comment || '', 'wide', { maxLength: 200, placeholder: 'Например: телефон мамы' }));
+  // The group decides the servers; choosing one fills in its limits (they can still be changed before «Сохранить»).
+  const groups = (overview && overview.groups) || [];
+  const gsel = el('select'); gsel.name = 'group';
+  for (const [v, t] of [['', 'без группы — все серверы']].concat(groups.map((g) => [g.name, g.name + ' — ' + groupSummary(g)]))) {
+    const o = el('option', null, t); o.value = v; gsel.appendChild(o);
+  }
+  if (u.group && !groups.some((g) => g.name.toLowerCase() === u.group.toLowerCase())) {
+    const o = el('option', null, u.group + ' — группы нет, все серверы'); o.value = u.group; gsel.appendChild(o);
+  }
+  gsel.value = (groups.find((g) => g.name.toLowerCase() === (u.group || '').toLowerCase()) || { name: u.group || '' }).name;
+  const gl = el('label', 'f', 'Группа'); gl.appendChild(gsel); const gd = el('div', 'wide'); gd.appendChild(gl);
+  if (!groups.length) gd.classList.add('hidden');
+  uf.appendChild(gd);
   uf.appendChild(inp('Лимит трафика, ГБ (0 — без лимита)', 'number', 'totalGb', u.quota ? +(u.quota / 1024 ** 3).toFixed(2) : 0, null, { min: '0', step: 'any' }));
   // When the counter starts again: the panel does it itself on that day (and switches back on a user the limit stopped).
   const rs = el('div'); const rl = el('label', 'f', 'Сброс трафика'); const sel = el('select'); sel.name = 'trafficReset';
@@ -154,6 +167,11 @@ function renderUserInfo(u) {
   const rd = inp('Какого числа', 'number', 'trafficResetDay', u.trafficResetDay || 1, null, { min: '1', max: '31' });
   const showDay = () => rd.classList.toggle('hidden', sel.value !== 'monthly');
   sel.addEventListener('change', showDay); showDay();
+  gsel.addEventListener('change', () => {
+    const g = groups.find((x) => x.name === gsel.value); if (!g) return;
+    uf.totalGb.value = g.total_gb; sel.value = g.traffic_reset; uf.trafficResetDay.value = g.reset_day || 1; showDay();
+    uf.devices.value = g.devices; uf.ips.value = g.ips;
+  });
   uf.appendChild(rs); uf.appendChild(rd);
   uf.appendChild(el('div', 'hint wide', 'В день сброса счётчик начнётся с нуля, и пользователь, выключенный из-за лимита, снова заработает. '
     + 'Так лимит становится «столько-то ГБ в месяц». Если числа нет в месяце (31-е) — в его последний день.'));
@@ -190,7 +208,7 @@ function renderUserInfo(u) {
     const d = uf.expiry.value ? new Date(uf.expiry.value + 'T23:59:59') : null;
     userAction('/api/user/edit', { name: infoUser, comment: uf.comment.value, totalGb: uf.totalGb.value || 0,
       expiry: d ? d.getTime() : 0, enabled: uf.enabled.checked, devices: uf.devices.value || 0, ips: uf.ips.value || 0,
-      trafficReset: uf.trafficReset.value, trafficResetDay: uf.trafficResetDay.value || 1 }, uerr, 'Сохранено', usave);
+      trafficReset: uf.trafficReset.value, trafficResetDay: uf.trafficResetDay.value || 1, group: uf.group.value }, uerr, 'Сохранено', usave);
   });
   ss.appendChild(uf);
   body.appendChild(ss);

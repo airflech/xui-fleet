@@ -878,23 +878,56 @@ class Reconciler:
             self._do(f"мастер{ru}: обновляю outbounds и маршруты каскада ({len(routes)} шт.), перезапускаю Xray", apply)
 
     # ---- clients --------------------------------------------------------
-    def _ensure_users(self, direct: Dict[str, Dict[str, Any]], cascade: Dict[str, Dict[str, Any]]) -> None:
+    def facing_by_server(self) -> Dict[str, List[int]]:
+        """The entries users get, per server they lead to (the cascades «via RU» belong to the node they end on)."""
         by_tag = self._inbounds_by_tag()
-        facing: List[int] = []
+        out: Dict[str, List[int]] = {}
         for node in self._servers():
             if not node.enabled:
                 continue
+            ids = out.setdefault(node.name, [])
             if self._direct(node).enabled and xc.direct_tag(node.name) in by_tag:
-                facing.append(by_tag[xc.direct_tag(node.name)]["id"])
+                ids.append(by_tag[xc.direct_tag(node.name)]["id"])
             if self.cfg.cascade_for(node).enabled and xc.cascade_tag(node.name) in by_tag:
-                facing.append(by_tag[xc.cascade_tag(node.name)]["id"])
+                ids.append(by_tag[xc.cascade_tag(node.name)]["id"])
             for extra in (xc.xhttp_tag(node.name), xc.hy2_tag(node.name), xc.rhy2_tag(node.name), xc.rxh_tag(node.name),
                           xc.warp_tag(node.name), xc.rwarp_tag(node.name)):
                 if extra in by_tag:
-                    facing.append(by_tag[extra]["id"])
+                    ids.append(by_tag[extra]["id"])
         own_warp = by_tag.get(xc.warp_tag(self.cfg.master.name))
         if self.cfg.master.warp and not self.cfg.master.vpn and own_warp and not own_warp.get("nodeId"):
-            facing.append(own_warp["id"])  # the master's WARP entry (master.warp): every user gets it too
+            out.setdefault(self.cfg.master.name, []).append(own_warp["id"])  # master.warp: every user gets it too
+        return {k: v for k, v in out.items() if v}
+
+    def wanted_for(self, group_name: str, by_server: Dict[str, List[int]]) -> Optional[Set[int]]:
+        """The entries a member of the group gets; None — no restriction (no group, an unknown one, or «all servers»).
+        A group whose servers give nothing now (switched off, being set up) is not a reason to cut its members off."""
+        g = self.cfg.group(group_name) if group_name else None
+        if not g or not g.servers:
+            return None
+        ids = {i for s in g.servers for i in by_server.get(s, [])}
+        return ids or None
+
+    def sync_client(self, client: Dict[str, Any], by_server: Optional[Dict[str, List[int]]] = None) -> None:
+        """One user right after their group changed: attach what the group gives, detach what it does not."""
+        by_server = by_server if by_server is not None else self.facing_by_server()
+        facing = {i for ids in by_server.values() for i in ids}
+        attached = set(client.get("inboundIds") or [])
+        email = client.get("email")
+        if email in (self.cfg.clients.bridge_email, self.cfg.clients.check_email):
+            return
+        wanted = self.wanted_for(client.get("group") or "", by_server)
+        want = facing if wanted is None else wanted
+        missing, extra = sorted(want - attached), sorted((attached & facing) - want)
+        if missing:
+            self._do(f"мастер: {email} — подключаю {len(missing)} входящих", lambda: self.panel.attach_clients([email], missing))
+        if extra:
+            self._do(f"мастер: {email} — по группе «{client.get('group')}» убираю {len(extra)} входящих",
+                     lambda: self.panel.detach_clients([email], extra))
+
+    def _ensure_users(self, direct: Dict[str, Dict[str, Any]], cascade: Dict[str, Dict[str, Any]]) -> None:
+        by_server = self.facing_by_server()
+        facing: List[int] = [i for ids in by_server.values() for i in ids]
         if not facing:
             return
         bridge = self.cfg.clients.bridge_email
@@ -922,6 +955,10 @@ class Reconciler:
                 continue
             attached = set(client.get("inboundIds") or [])
             if email not in declared and not (self.cfg.clients.sync_all and attached & facing_set):
+                continue
+            wanted = None if email == check else self.wanted_for(client.get("group") or "", by_server)
+            if wanted is not None:  # a member of a group with its own servers: exactly those
+                self.sync_client(dict(client, email=email), by_server)
                 continue
             missing = tuple(sorted(facing_set - attached))
             if missing:

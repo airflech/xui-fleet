@@ -141,6 +141,7 @@ function renderUsers() {
     const g = el('div', 'grow');
     const t = el('div', 'title', shortName(name)); if (shortName(name) !== name) t.title = name;
     const dev = deviceOf(name); if (dev) t.appendChild(el('span', 'device', dev));
+    const grp = userStats && userStats[name] && userStats[name].group; if (grp) t.appendChild(el('span', 'tag', grp));
     g.appendChild(t);
     const st = userStats && userStats[name];
     // the server only when it says something: with cascades everyone comes in through the main one

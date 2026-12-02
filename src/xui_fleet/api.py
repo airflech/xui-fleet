@@ -422,6 +422,32 @@ def _master_support(c: Call):
                         lambda: set_support_url(c.app.path, url), lambda log: c.app.fleet(log).set_support_url())
 
 
+@post("/api/groups")
+def _groups(c: Call):
+    """User groups: which servers the members get, and the limits a new member starts with. When the servers of a group
+    change, the members' entries change too («Применить» for the master's clients only)."""
+    from .config import UserGroup, set_groups
+    raw = c.body.get("groups")
+    if not isinstance(raw, list):
+        raise ValueError("groups: список групп")
+    new = [UserGroup.model_validate(g) for g in raw]  # refused here, before anything is written
+    cfg = c.app.fleet().cfg
+    known = {cfg.master.name} | {n.name for n in cfg.nodes}
+    for g in new:
+        if set(g.servers) - known:
+            raise ValueError(f"группа «{g.name}»: таких серверов нет — {', '.join(sorted(set(g.servers) - known))}")
+    if len({g.name.lower() for g in new}) != len(new):
+        raise ValueError("группы: названия повторяются")
+    servers = lambda gs: {g.name.lower(): sorted(g.servers) for g in gs}
+    if [g.model_dump() for g in new] == [g.model_dump() for g in cfg.groups]:
+        return {"ok": True, "unchanged": True}
+    if servers(new) == servers(cfg.groups):  # only names of nothing / limits for new members: the file alone
+        set_groups(c.app.path, raw)
+        return {"ok": True}
+    return c.run_change("Группы пользователей", lambda: set_groups(c.app.path, raw),
+                        lambda log: c.app.fleet(log).apply(skip_provision=True))
+
+
 @post("/api/server/billing", needs={"name": "str"})
 def _server_billing(c: Call):
     """The rent of a server: the date it is paid until, the period, a note; «paid» moves the date one period on.

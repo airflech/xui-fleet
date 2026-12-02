@@ -278,6 +278,26 @@ class UserConfig(Strict):
         return v
 
 
+class UserGroup(Strict):
+    """A group of users («Семья», «Друзья»): which servers its members get, and the limits a new member starts with.
+    Membership is the panel's own client field «group» (set in the user card), like the other limits."""
+    name: str
+    servers: List[str] = Field(default_factory=list)  # server names; empty — every server
+    total_gb: float = Field(0, ge=0, le=100_000)
+    traffic_reset: str = Field("never", pattern="^(never|daily|weekly|monthly)$")
+    reset_day: int = Field(1, ge=1, le=31)
+    devices: int = Field(0, ge=0, le=1000)
+    ips: int = Field(0, ge=0, le=1000)
+
+    @field_validator("name")
+    @classmethod
+    def _gname(cls, v: str) -> str:
+        v = " ".join(str(v or "").split())
+        if not 1 <= len(v) <= 30:
+            raise ValueError("название группы: от 1 до 30 символов")
+        return v
+
+
 class ClientsConfig(Strict):
     # Attach every client that already lives on a fleet inbound to all fleet
     # inbounds, so users created in the panel UI get new nodes automatically.
@@ -655,6 +675,22 @@ class FleetConfig(Strict):
     clients: ClientsConfig = ClientsConfig()
     routing: RoutingConfig = RoutingConfig()
     notify: NotifyConfig = NotifyConfig()
+    groups: List[UserGroup] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _groups(self) -> "FleetConfig":
+        names = [g.name.lower() for g in self.groups]
+        if len(names) != len(set(names)):
+            raise ValueError("группы: названия повторяются")
+        known = {self.master.name} | {n.name for n in self.nodes}
+        for g in self.groups:
+            bad = [s for s in g.servers if s not in known]
+            if bad:
+                raise ValueError(f"группа «{g.name}»: нет серверов {', '.join(bad)}")
+        return self
+
+    def group(self, name: str) -> Optional[UserGroup]:
+        return next((g for g in self.groups if g.name.lower() == str(name or "").strip().lower()), None)
 
     @field_validator("nodes", "users", mode="before")
     @classmethod
@@ -940,6 +976,19 @@ def set_node_label(path: Path, name: str, label: Optional[str], flag: Optional[s
         else:
             node.pop("hide", None)
     _save_doc(path, doc)
+
+
+def set_groups(path: Path, groups: List[dict]) -> List[UserGroup]:
+    """Replace the user groups; only non-default fields are written."""
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    parsed = [UserGroup.model_validate(g) for g in groups]
+    if parsed:
+        doc["groups"] = [{k: v for k, v in g.model_dump().items()
+                          if k == "name" or v != UserGroup.model_fields[k].get_default(call_default_factory=True)} for g in parsed]
+    else:
+        doc.pop("groups", None)
+    _save_doc(path, doc)
+    return parsed
 
 
 def set_billing(path: Path, name: str, paid_until: str, months: int = 1, note: str = "") -> Optional[Billing]:

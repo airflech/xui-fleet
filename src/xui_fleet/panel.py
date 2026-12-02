@@ -193,6 +193,9 @@ class Panel:
     def attach_clients(self, emails: List[str], inbound_ids: List[int]) -> None:
         self.post("/clients/bulkAttach", json_body={"emails": emails, "inboundIds": inbound_ids})
 
+    def detach_clients(self, emails: List[str], inbound_ids: List[int]) -> None:
+        self.post("/clients/bulkDetach", json_body={"emails": emails, "inboundIds": inbound_ids})
+
     def delete_client(self, email: str) -> None:
         self.post(f"/clients/del/{email}")
 

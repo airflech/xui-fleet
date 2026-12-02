@@ -248,6 +248,11 @@ class FakePanel:
             ids.extend(i for i in inbound_ids if i not in ids)
         self.calls.append("attach_clients")
 
+    def detach_clients(self, emails, inbound_ids):
+        for email in emails:
+            self._clients[email]["inboundIds"] = [i for i in self._clients[email]["inboundIds"] if i not in inbound_ids]
+        self.calls.append("detach_clients")
+
     def xray_template(self):
         return copy.deepcopy(self.template)
 
@@ -2074,3 +2079,57 @@ def test_server_rent_reminders_come_before_the_end_once_a_day(tmp_path, monkeypa
     assert "не оплачен" in sent[-1]
     set_billing(path, "de", "")
     assert load_config(path).nodes[0].billing is None
+
+
+def test_a_group_gives_its_members_only_its_servers_and_never_cuts_them_off():
+    """«Друзья» get Germany only: the other servers' entries (the cascades via RU included) are taken away, the rest
+    keep everything; a group whose servers give nothing now does not leave its members without connections."""
+    from xui_fleet import xrayconf as xc
+    panel = FakePanel()
+    doc = {"master": {"name": "ru", "host": "9.9.9.9", "tls": {"mode": "domain", "domain": "v.example"}},
+           "users": [{"name": "alice"}, {"name": "bob"}],
+           "nodes": [{"name": "de", "host": "de.example"}, {"name": "fi", "host": "fi.example"}],
+           "groups": [{"name": "Друзья", "servers": ["de"], "total_gb": 50, "traffic_reset": "monthly"}]}
+    cfg = FleetConfig.model_validate(doc)
+    access = _access(["de", "fi"])
+    Reconciler(panel, cfg).run(access)
+    rc = Reconciler(panel, cfg)
+    by_server = rc.facing_by_server()
+    de, fi = set(by_server["de"]), set(by_server["fi"])
+    tags = {i["id"]: i["tag"] for i in panel.inbounds()}
+    assert any(tags[i] == xc.cascade_tag("de") for i in de)  # «via RU → Germany» belongs to Germany
+    assert set(panel._clients["alice"]["inboundIds"]) >= de | fi
+    panel._clients["bob"]["group"] = "друзья"  # the panel keeps what was typed; the case does not matter
+    Reconciler(panel, cfg).run(_stale(access))
+    assert set(panel._clients["bob"]["inboundIds"]) & (de | fi) == de
+    assert set(panel._clients["alice"]["inboundIds"]) >= de | fi  # no group: every server
+    assert set(panel._clients[cfg.clients.check_email]["inboundIds"]) >= de | fi  # the link check sees everything
+    assert Reconciler(panel, cfg).run(_stale(access)).changes == []  # and it stays put
+    # the group gets Finland too: bob gets it back
+    doc["groups"][0]["servers"] = ["de", "fi"]
+    Reconciler(panel, FleetConfig.model_validate(doc)).run(_stale(access))
+    assert set(panel._clients["bob"]["inboundIds"]) >= de | fi
+    # a group of a server that gives nothing now (switched off): its members keep what they have
+    doc["groups"][0]["servers"] = ["fi"]
+    doc["nodes"][1]["enabled"] = False
+    before = set(panel._clients["bob"]["inboundIds"])
+    Reconciler(panel, FleetConfig.model_validate(doc)).run(_stale(_access(["de"])))
+    assert set(panel._clients["bob"]["inboundIds"]) >= before & de
+    with pytest.raises(ValidationError):  # a group of a server that is not there
+        FleetConfig.model_validate(dict(doc, groups=[{"name": "X", "servers": ["uk"]}]))
+    with pytest.raises(ValidationError):  # two groups of the same name
+        FleetConfig.model_validate(dict(doc, groups=[{"name": "Семья"}, {"name": "семья"}]))
+
+
+def test_groups_are_written_without_defaults(tmp_path):
+    from xui_fleet.config import set_groups
+    path = tmp_path / "fleet.yaml"
+    path.write_text("master: {name: ru, host: 9.9.9.9}\nnodes: [{name: de, host: de.example}]\nusers: [{name: alice}]\n", encoding="utf-8")
+    set_groups(path, [{"name": "  Семья ", "servers": []}, {"name": "Друзья", "servers": ["de"], "total_gb": 50,
+                                                           "traffic_reset": "monthly", "reset_day": 1}])
+    text = path.read_text(encoding="utf-8")
+    assert "reset_day" not in text and "devices" not in text
+    cfg = load_config(path)
+    assert [g.name for g in cfg.groups] == ["Семья", "Друзья"] and cfg.group("друзья").total_gb == 50
+    set_groups(path, [])
+    assert "groups" not in path.read_text(encoding="utf-8")

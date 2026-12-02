@@ -66,6 +66,7 @@ def summarize(clients: List[Dict[str, Any]], names: Dict[str, str], online_by: D
             "up": up, "down": down, "used": up + down,
             "quota": int(c.get("totalGB") or 0), "expiry": int(c.get("expiryTime") or 0),
             "trafficReset": c.get("trafficReset") or "never", "trafficResetDay": int(c.get("trafficResetDay") or 1),
+            "group": c.get("group") or "",
             "lastOnline": int(t.get("lastOnline") or 0), "lastSubFetch": int(t.get("lastSubFetch") or 0),
             "limitDevices": limit_dev, "limitIp": limit_ip,
             "devices": n_dev, "ips": n_ip, "servers": where.get(email, []),
@@ -114,6 +115,11 @@ def user_fields(body: Dict[str, Any]) -> Dict[str, Any]:
         if not 1 <= day <= 31:
             raise ValueError("день сброса — число от 1 до 31 (в коротком месяце — его последний день)")
         out.update(trafficReset=period, trafficResetDay=day)
+    if "group" in body:  # the panel's own field; which servers it gives is in the settings (groups)
+        group = " ".join(str(body.get("group") or "").split())
+        if len(group) > 30:
+            raise ValueError("группа: не длиннее 30 символов")
+        out["group"] = group
     return out
 
 

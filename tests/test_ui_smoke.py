@@ -407,3 +407,46 @@ def test_server_rent_shows_on_the_card_and_in_attention_and_saves(page_url):
         assert "оплачен до" in page.inner_text("article.card[data-node=de]")
         browser.close()
     assert not errors, errors
+
+
+def test_groups_dialog_makes_a_group_and_the_card_takes_its_limits(page_url):
+    """«Группы»: a new group with one server and limits; in the user card choosing it fills the limits and sends the group."""
+    import json
+    errors, sent = [], {}
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1100, "height": 800})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+
+        def post(route):
+            sent[route.request.url.split("/api/")[1]] = json.loads(route.request.post_data or "{}")
+            route.fulfill(json={"ok": True, "user": USER})
+        page.route("**/api/groups", post)
+        page.route("**/api/user/edit", post)
+        page.route("**/api/user?*", lambda route: route.fulfill(json=USER))
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.evaluate("pollJob = async () => {}; refresh = async () => {}; showTab('users')")
+        page.click("#btnGroups")
+        page.wait_for_selector("#dlgGroups[open]")
+        page.click("#groupNew")
+        page.fill("#g_name", "Друзья")
+        page.check("#g_servers input[value=de]")
+        page.fill("#g_gb", "50")
+        page.select_option("#g_reset", "monthly")
+        page.click("#groupOk")
+        assert "50 ГБ в месяц" in page.inner_text("#groupRows")
+        page.click("#groupsForm button[type=submit]")
+        page.wait_for_timeout(300)
+        g = sent["groups"]["groups"][0]
+        assert (g["name"], g["servers"], g["total_gb"], g["traffic_reset"]) == ("Друзья", ["de"], 50, "monthly")
+        page.evaluate("""document.getElementById('dlgGroups').close(); overview.groups = [{name: 'Друзья', servers: ['de'],
+          total_gb: 50, traffic_reset: 'monthly', reset_day: 1, devices: 3, ips: 0}]; openUserInfo('alice')""")
+        page.wait_for_selector("#uiBody select[name=group]")
+        page.select_option("#uiBody select[name=group]", "Друзья")
+        assert page.input_value("#uiBody input[name=totalGb]") == "50" and page.input_value("#uiBody input[name=devices]") == "3"
+        page.click("#uiBody .uform button[type=submit]")
+        page.wait_for_timeout(300)
+        assert sent["user/edit"]["group"] == "Друзья" and sent["user/edit"]["trafficReset"] == "monthly"
+        browser.close()
+    assert not errors, errors

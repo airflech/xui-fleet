@@ -176,6 +176,67 @@ $('supportForm').addEventListener('submit', (e) => {
   if (url === (overview.master.supportUrl || '')) { $('dlgSupport').close(); return; }
   start('/api/master/support', { url }, e.target);
 });
+// ---------- user groups ----------
+// The dialog edits a draft; «Сохранить» sends it whole. A group's name is fixed once made: the members carry it.
+let groupsDraft = [], groupEditing = -1;
+const serverChoices = () => [overview.master].concat(overview.nodes || [])
+  .filter((n) => n !== overview.master || overview.master.vpn || overview.master.warp)
+  .map((n) => ({ name: n.name, label: n === overview.master ? (overview.master.vpn ? 'Главный сервер' : 'Главный сервер — WARP') : (n.display || n.name) }));
+function groupSummary(g) {
+  const labels = Object.fromEntries(serverChoices().map((s) => [s.name, splitFlag(s.label)[1] || s.label]));
+  const parts = [g.servers.length ? g.servers.map((s) => labels[s] || s).join(', ') : 'все серверы'];
+  if (g.total_gb) parts.push(g.total_gb + ' ГБ' + (g.traffic_reset === 'monthly' ? ' в месяц' : g.traffic_reset === 'weekly' ? ' в неделю' : g.traffic_reset === 'daily' ? ' в день' : ''));
+  if (g.devices) parts.push('устройств ' + g.devices);
+  if (g.ips) parts.push('IP ' + g.ips);
+  return parts.join(' · ');
+}
+function renderGroups() {
+  const box = $('groupRows'); box.textContent = '';
+  if (!groupsDraft.length) box.appendChild(el('div', 'muted-row', 'Групп пока нет — все пользователи получают все серверы.'));
+  groupsDraft.forEach((g, i) => {
+    const r = el('div'); const gg = el('div', 'grow'); gg.appendChild(el('div', 'k', g.name)); gg.appendChild(el('div', 'v', groupSummary(g))); r.appendChild(gg);
+    const e = el('button', 'btn sm', 'Изменить'); e.type = 'button'; e.addEventListener('click', () => editGroup(i)); r.appendChild(e);
+    const d = el('button', 'btn sm danger', 'Удалить'); d.type = 'button';
+    d.addEventListener('click', () => { groupsDraft.splice(i, 1); $('groupEdit').classList.add('hidden'); renderGroups(); }); r.appendChild(d);
+    box.appendChild(r);
+  });
+}
+function editGroup(i) {
+  groupEditing = i;
+  const g = i >= 0 ? groupsDraft[i] : { name: '', servers: [], total_gb: 0, traffic_reset: 'never', reset_day: 1, devices: 0, ips: 0 };
+  $('g_name').value = g.name; $('g_name').disabled = i >= 0;
+  $('g_name').title = i >= 0 ? 'Название закреплено за участниками: чтобы переименовать, создайте новую группу' : '';
+  const sv = $('g_servers'); sv.textContent = '';
+  for (const s of serverChoices()) {
+    const l = el('label'); const c = el('input'); c.type = 'checkbox'; c.value = s.name; c.checked = g.servers.includes(s.name);
+    l.appendChild(c); l.appendChild(el('span', null, s.label)); sv.appendChild(l);
+  }
+  $('g_gb').value = g.total_gb; $('g_reset').value = g.traffic_reset; $('g_dev').value = g.devices; $('g_ips').value = g.ips;
+  $('groupEdit').classList.remove('hidden'); if (i < 0) $('g_name').focus();
+}
+$('btnGroups').addEventListener('click', () => {
+  groupsDraft = JSON.parse(JSON.stringify(overview.groups || [])); resetForm($('groupsForm'));
+  $('groupEdit').classList.add('hidden'); renderGroups(); $('dlgGroups').showModal();
+});
+$('groupNew').addEventListener('click', () => editGroup(-1));
+$('groupCancel').addEventListener('click', () => $('groupEdit').classList.add('hidden'));
+$('groupOk').addEventListener('click', () => {
+  const err = $('groupsForm').querySelector('.formerr'); err.textContent = '';
+  const name = $('g_name').value.trim().replace(/\s+/g, ' ');
+  if (!name) { err.textContent = 'Введите название группы'; $('g_name').focus(); return; }
+  if (groupsDraft.some((g, i) => i !== groupEditing && g.name.toLowerCase() === name.toLowerCase())) { err.textContent = 'Такая группа уже есть'; return; }
+  const g = { name, servers: [...$('g_servers').querySelectorAll('input:checked')].map((c) => c.value),
+    total_gb: +$('g_gb').value || 0, traffic_reset: $('g_reset').value, reset_day: 1, devices: +$('g_dev').value || 0, ips: +$('g_ips').value || 0 };
+  if (groupEditing >= 0) groupsDraft[groupEditing] = Object.assign(groupsDraft[groupEditing], g); else groupsDraft.push(g);
+  $('groupEdit').classList.add('hidden'); renderGroups();
+});
+$('groupsForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!$('groupEdit').classList.contains('hidden')) $('groupOk').click();
+  if (!$('groupEdit').classList.contains('hidden')) return;
+  start('/api/groups', { groups: groupsDraft }, e.target);
+});
+
 // ---------- the rent of the servers ----------
 const MONTHS_RU = (n) => (n === 12 ? 'год' : plural(n, 'месяц', 'месяца', 'месяцев'));
 function billingText(b) {  // «оплачен до 15 дек · 12 дн.», or null

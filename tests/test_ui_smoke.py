@@ -343,3 +343,33 @@ def test_announcement_dialog_counts_characters_and_sends_the_text(page_url):
         assert sent == [{"text": "В субботу с 10 до 12 — плановые работы"}]
         browser.close()
     assert not errors, errors
+
+
+def test_the_user_card_sets_a_monthly_traffic_reset(page_url):
+    """«Сброс трафика»: the day field appears only for «каждый месяц», and both go out with «Сохранить»."""
+    import json
+    errors, sent = [], []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1100, "height": 800})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+        page.route("**/api/user?*", lambda route: route.fulfill(json=dict(USER, expiry=0)))
+
+        def save(route):
+            sent.append(json.loads(route.request.post_data or "{}"))
+            route.fulfill(json={"ok": True, "user": dict(USER, trafficReset="monthly", trafficResetDay=15)})
+        page.route("**/api/user/edit", save)
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.evaluate("showTab('users'); openUserInfo('alice')")
+        page.wait_for_selector("#uiBody select[name=trafficReset]")
+        assert page.input_value("#uiBody select[name=trafficReset]") == "never"
+        assert not page.is_visible("#uiBody input[name=trafficResetDay]")
+        page.select_option("#uiBody select[name=trafficReset]", "monthly")
+        assert page.is_visible("#uiBody input[name=trafficResetDay]")
+        page.fill("#uiBody input[name=trafficResetDay]", "15")
+        page.click("#uiBody .uform button[type=submit]")
+        page.wait_for_timeout(500)
+        assert sent and sent[-1]["trafficReset"] == "monthly" and str(sent[-1]["trafficResetDay"]) == "15"
+        browser.close()
+    assert not errors, errors

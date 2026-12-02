@@ -14,7 +14,7 @@ from pathlib import Path
 from xui_fleet import api
 from xui_fleet.ui import App
 
-FIELDS = ("comment", "totalGB", "expiryTime", "enable", "limitHwid", "limitIp")
+FIELDS = ("comment", "totalGB", "expiryTime", "enable", "limitHwid", "limitIp", "trafficReset", "trafficResetDay")
 KEYS = ("subId", "uuid", "auth", "flow", "group", "password")
 
 
@@ -54,6 +54,12 @@ def main(config: Path) -> int:
         exp2 = exp + 31 * 86400 * 1000
         save(comment="live-check", totalGb=5, expiry=exp2, devices=3, ips=2)
         step("продление срока", raw().get("expiryTime") == exp2)
+        # 2a. «N ГБ в месяц»: the panel's own monthly reset, shown back in the card
+        save(comment="live-check", totalGb=5, expiry=exp2, devices=3, ips=2, trafficReset="monthly", trafficResetDay=15)
+        got = raw()
+        card = api.dispatch(app, "GET", "/api/user", {"name": name})
+        step("сброс трафика каждый месяц (15-го)", (got.get("trafficReset"), got.get("trafficResetDay")) == ("monthly", 15)
+             and (card.get("trafficReset"), card.get("trafficResetDay")) == ("monthly", 15))
         # 3. switch off and on
         save(comment="live-check", enabled=False)
         off = raw().get("enable") is False
@@ -71,7 +77,8 @@ def main(config: Path) -> int:
         try:
             save(comment=before.get("comment") or "", totalGb=(before.get("totalGB") or 0) / 1024 ** 3,
                  expiry=before.get("expiryTime") or 0, enabled=bool(before.get("enable", True)),
-                 devices=before.get("limitHwid") or 0, ips=before.get("limitIp") or 0)
+                 devices=before.get("limitHwid") or 0, ips=before.get("limitIp") or 0,
+                 trafficReset=before.get("trafficReset") or "never", trafficResetDay=before.get("trafficResetDay") or 1)
             after = raw()
             step("тестовый пользователь возвращён как был", all(after.get(k) == before.get(k) for k in FIELDS + KEYS))
         except Exception as exc:  # noqa: BLE001

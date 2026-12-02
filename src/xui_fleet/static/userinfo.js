@@ -145,6 +145,18 @@ function renderUserInfo(u) {
   const day = (ms) => { if (!ms || ms <= 0) return ''; const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   uf.appendChild(inp('Комментарий', 'text', 'comment', u.comment || '', 'wide', { maxLength: 200, placeholder: 'Например: телефон мамы' }));
   uf.appendChild(inp('Лимит трафика, ГБ (0 — без лимита)', 'number', 'totalGb', u.quota ? +(u.quota / 1024 ** 3).toFixed(2) : 0, null, { min: '0', step: 'any' }));
+  // When the counter starts again: the panel does it itself on that day (and switches back on a user the limit stopped).
+  const rs = el('div'); const rl = el('label', 'f', 'Сброс трафика'); const sel = el('select'); sel.name = 'trafficReset';
+  for (const [v, t] of [['never', 'не сбрасывать'], ['monthly', 'каждый месяц'], ['weekly', 'каждую неделю (в ночь на воскресенье)'], ['daily', 'каждый день']]) {
+    const o = el('option', null, t); o.value = v; sel.appendChild(o);
+  }
+  sel.value = u.trafficReset || 'never'; rl.appendChild(sel); rs.appendChild(rl);
+  const rd = inp('Какого числа', 'number', 'trafficResetDay', u.trafficResetDay || 1, null, { min: '1', max: '31' });
+  const showDay = () => rd.classList.toggle('hidden', sel.value !== 'monthly');
+  sel.addEventListener('change', showDay); showDay();
+  uf.appendChild(rs); uf.appendChild(rd);
+  uf.appendChild(el('div', 'hint wide', 'В день сброса счётчик начнётся с нуля, и пользователь, выключенный из-за лимита, снова заработает. '
+    + 'Так лимит становится «столько-то ГБ в месяц». Если числа нет в месяце (31-е) — в его последний день.'));
   const exp = inp('Действует до (пусто — бессрочно)', 'date', 'expiry', day(u.expiry), null);
   // Renewing is the everyday action: one click, counted from the current end date (or from today if it has passed).
   // A user without an end date has nothing to renew: «+1 мес» would turn «бессрочно» into one month.
@@ -177,7 +189,8 @@ function renderUserInfo(u) {
     e.preventDefault();
     const d = uf.expiry.value ? new Date(uf.expiry.value + 'T23:59:59') : null;
     userAction('/api/user/edit', { name: infoUser, comment: uf.comment.value, totalGb: uf.totalGb.value || 0,
-      expiry: d ? d.getTime() : 0, enabled: uf.enabled.checked, devices: uf.devices.value || 0, ips: uf.ips.value || 0 }, uerr, 'Сохранено', usave);
+      expiry: d ? d.getTime() : 0, enabled: uf.enabled.checked, devices: uf.devices.value || 0, ips: uf.ips.value || 0,
+      trafficReset: uf.trafficReset.value, trafficResetDay: uf.trafficResetDay.value || 1 }, uerr, 'Сохранено', usave);
   });
   ss.appendChild(uf);
   body.appendChild(ss);

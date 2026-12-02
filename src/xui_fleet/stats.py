@@ -65,6 +65,7 @@ def summarize(clients: List[Dict[str, Any]], names: Dict[str, str], online_by: D
             "enabled": bool(c.get("enable", True)), "comment": str(c.get("comment") or ""),
             "up": up, "down": down, "used": up + down,
             "quota": int(c.get("totalGB") or 0), "expiry": int(c.get("expiryTime") or 0),
+            "trafficReset": c.get("trafficReset") or "never", "trafficResetDay": int(c.get("trafficResetDay") or 1),
             "lastOnline": int(t.get("lastOnline") or 0), "lastSubFetch": int(t.get("lastSubFetch") or 0),
             "limitDevices": limit_dev, "limitIp": limit_ip,
             "devices": n_dev, "ips": n_ip, "servers": where.get(email, []),
@@ -99,7 +100,24 @@ def user_fields(body: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError("лимит трафика: от 0 (без ограничения) до 100 000 ГБ")
     if expiry < 0:
         raise ValueError("срок действия: дата или пусто")
-    return {"comment": comment, "totalGB": int(round(gb * 1024 ** 3)), "expiryTime": expiry, "enable": bool(body.get("enabled", True))}
+    out = {"comment": comment, "totalGB": int(round(gb * 1024 ** 3)), "expiryTime": expiry, "enable": bool(body.get("enabled", True))}
+    # The panel's own schedule (3x-ui 3.11, per client): on that day it zeroes the counter and switches back on a user
+    # the limit switched off (one switched off by hand stays off). Only when the page sends it: older pages keep it.
+    if "trafficReset" in body:
+        period = str(body.get("trafficReset") or "never")
+        if period not in RESET_PERIODS:
+            raise ValueError("сброс трафика: никогда, каждый день, неделю или месяц")
+        try:
+            day = int(body.get("trafficResetDay") or 1)
+        except (TypeError, ValueError):
+            raise ValueError("день сброса — число от 1 до 31") from None
+        if not 1 <= day <= 31:
+            raise ValueError("день сброса — число от 1 до 31 (в коротком месяце — его последний день)")
+        out.update(trafficReset=period, trafficResetDay=day)
+    return out
+
+
+RESET_PERIODS = ("never", "daily", "weekly", "monthly")
 
 
 def validate_limit(value: Any, what: str) -> int:

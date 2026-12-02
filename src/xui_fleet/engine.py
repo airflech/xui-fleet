@@ -1745,6 +1745,13 @@ class Fleet:
         client = next((c for c in panel.clients_with_traffic() if c.get("email") == name), None)
         if not client:
             raise FleetError(f"пользователя {name} нет на главном сервере")
+        # The paged list leaves out the traffic reset schedule: it is on the client's own record.
+        try:
+            rec = panel.client(name) or {}
+            rec = rec.get("client") if isinstance(rec.get("client"), dict) else rec
+            client = dict(client, **{k: rec[k] for k in ("trafficReset", "trafficResetDay") if k in rec})
+        except PanelError:
+            pass
         names = stats.server_names(panel.nodes(), self.cfg.master.name)
         devices = panel.client_devices(name)
         row = stats.summarize([client], names, panel.onlines_by_server(), panel.ips_by_server(),

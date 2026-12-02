@@ -77,3 +77,19 @@ def test_panel_calls_for_one_user_keep_any_name_in_one_path_segment():
     # the whole record goes back with the change on top (3x-ui 3.11 replaces the record with the body)
     assert seen[3][1] == "/panel/api/clients/update/a.b@c" and json.loads(seen[3][2]) == {
         "email": "a.b@c", "id": "u-1", "enable": True, "comment": "c", "limitHwid": 2, "limitIp": 0}
+
+
+def test_a_monthly_traffic_reset_is_checked_and_kept_when_the_page_does_not_send_it():
+    """«N ГБ в месяц»: the page sends the panel's own schedule (3x-ui resets on that day); an old page or the quick
+    renew buttons do not send it, and then the user's schedule is not touched."""
+    import pytest
+    from xui_fleet import stats
+    base = {"comment": "", "totalGb": 50, "expiry": 0}
+    assert "trafficReset" not in stats.user_fields(base)
+    f = stats.user_fields(dict(base, trafficReset="monthly", trafficResetDay="15"))
+    assert (f["trafficReset"], f["trafficResetDay"]) == ("monthly", 15)
+    for bad in ({"trafficReset": "yearly"}, {"trafficReset": "monthly", "trafficResetDay": 32}, {"trafficReset": "monthly", "trafficResetDay": "x"}):
+        with pytest.raises(ValueError):
+            stats.user_fields(dict(base, **bad))
+    row = stats.summarize([{"email": "a", "trafficReset": "monthly", "trafficResetDay": 15}], {}, {}, {}, {})["a"]
+    assert (row["trafficReset"], row["trafficResetDay"]) == ("monthly", 15)

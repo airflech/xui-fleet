@@ -607,6 +607,21 @@
   </form>
 </div></dialog>
 
+<dialog id="dlgAnnounce"><form id="announceForm">
+  <div class="dlg-h"><h2>Объявление в приложениях</h2><p>Короткое сообщение всем пользователям — Happ, INCY и другие приложения
+    покажут его на экране подписки. Например: «В субботу с 10 до 12 — плановые работы».</p></div>
+  <div class="dlg-b">
+    <label class="f" for="announce_text">Текст</label>
+    <textarea id="announce_text" class="ftext" name="text" rows="3" maxlength="200" placeholder="Например: В субботу с 10 до 12 — плановые работы"></textarea>
+    <div class="hint"><span id="announceCount">0</span> из 200 символов — больше приложения не показывают. Пользователи увидят его после
+      обновления подписки (раз в несколько часов). Пустое поле — убрать объявление. Панель 3x-ui перезапустится на несколько секунд.</div>
+    <div class="hint">О конце подписки напоминать не нужно: Happ сам показывает, сколько дней осталось, за 3 дня до конца
+      и присылает уведомление; кнопка продления ведёт на вашу ссылку поддержки.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
 <dialog id="dlgVpnName"><form id="vpnNameForm">
   <div class="dlg-h"><h2>Название VPN</h2><p>Так подписка будет называться в Happ, INCY и других приложениях — вместо адреса сервера.</p></div>
   <div class="dlg-b">

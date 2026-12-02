@@ -422,6 +422,17 @@ def _master_support(c: Call):
                         lambda: set_support_url(c.app.path, url), lambda log: c.app.fleet(log).set_support_url())
 
 
+@post("/api/master/announce", needs={"text": "str?"})
+def _master_announce(c: Call):
+    from .config import ClientsConfig, set_announce
+    text = ClientsConfig._announce(c.body.get("text") or "")  # refuse a too long one before anything is written
+    if text == c.app.fleet().cfg.clients.announce:
+        return {"unchanged": True}
+    short = text.replace("\n", " ")
+    return c.run_change("Объявление: " + (short[:40] + "…" if len(short) > 40 else short) if text else "Объявление убрано",
+                        lambda: set_announce(c.app.path, text), lambda log: c.app.fleet(log).set_announce())
+
+
 @post("/api/master/title", needs={"name": "str?"})
 def _master_vpn_name(c: Call):
     from .config import set_vpn_name

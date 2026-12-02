@@ -1577,6 +1577,32 @@ def test_vpn_name_goes_to_the_panel_title(tmp_path):
         FleetConfig.model_validate({"master": {"name": "ru", "host": "9.9.9.9"}, "clients": {"vpn_name": "x" * 41}})
 
 
+def test_announcement_goes_to_the_apps_and_is_at_most_200_characters(tmp_path):
+    from xui_fleet import api
+    from xui_fleet.config import set_announce
+    from xui_fleet.ui import App
+    path = tmp_path / "fleet.yaml"
+    path.write_text("master: {name: ru, host: 9.9.9.9}\nnodes: []\nusers: [{name: alice}]\n", encoding="utf-8")
+    set_announce(path, "  В субботу   с 10 до 12 —\n\n плановые работы  ")
+    cfg = load_config(path)
+    assert cfg.clients.announce == "В субботу с 10 до 12 —\n\nплановые работы"
+    panel = FakePanel()
+    panel._settings = {"subEnable": True, "subPort": 2096, "subPath": "/s/", "subCertFile": "/c", "webCertFile": "/c", "subAnnounce": ""}
+    Reconciler(panel, cfg).run(_access([]))
+    assert panel.settings()["subAnnounce"] == cfg.clients.announce
+    set_announce(path, "")
+    panel._settings["subAnnounce"] = "set in the panel"
+    Reconciler(panel, load_config(path)).run(_access([]))
+    assert panel.settings()["subAnnounce"] == "set in the panel"  # none in the settings: the panel's own stays
+    with pytest.raises(ValidationError):
+        FleetConfig.model_validate({"master": {"name": "ru", "host": "9.9.9.9"}, "clients": {"announce": "x" * 201}})
+    app = App(path)  # the page: a too long one is refused before anything is written, the same one changes nothing
+    with pytest.raises(Exception):
+        api.dispatch(app, "POST", "/api/master/announce", {"text": "x" * 201})
+    assert api.dispatch(app, "POST", "/api/master/announce", {"text": ""}) == {"unchanged": True}
+    assert "announce" not in path.read_text(encoding="utf-8")
+
+
 def test_warp_added_delay_is_half_the_handshake_difference():
     from xui_fleet import provision as pv
 
@@ -1845,7 +1871,8 @@ def test_what_a_person_sees_when_the_subscription_ends_is_russian_and_leads_to_s
     panel = FakePanel()
     panel._settings = {"subEnable": True, "subPort": 2096, "subPath": "/s/", "subCertFile": "/c", "webCertFile": "/c",
                        "subExpiredTemplate": STOCK_EXPIRED, "subTrafficDepletedTemplate": "мой текст", "subUpdates": 12,
-                       "subHappNotificationExpire": False, "subHappSubExpireButtonLink": ""}
+                       "subHappNotificationExpire": False, "subHappSubExpireButtonLink": "",
+                       "subHappSubExpire": False, "subHappAutoDetect": False}
     doc = {"master": {"name": "ru", "host": "9.9.9.9"}, "users": [{"name": "x"}], "nodes": [{"name": "de", "host": "de.example"}],
            "clients": {"support_url": "@help_me"}}
     cfg = FleetConfig.model_validate(doc)
@@ -1854,6 +1881,8 @@ def test_what_a_person_sees_when_the_subscription_ends_is_russian_and_leads_to_s
     assert s["subExpiredTemplate"].startswith("⛔ Подписка закончилась")
     assert s["subTrafficDepletedTemplate"] == "мой текст"  # written by someone in the panel: left alone
     assert s["subHappNotificationExpire"] is True and s["subHappSubExpireButtonLink"] == "https://t.me/help_me"
+    # the banner «N дней до конца»; and the switch without which 3x-ui sends Happ none of these headers at all
+    assert s["subHappSubExpire"] is True and s["subHappAutoDetect"] is True
     assert s["subUpdates"] == 4
     assert "subHostSortMode" not in s  # a panel without the setting is left alone
     assert Reconciler(panel, cfg).run(_stale(_access(["de"]))).changes == []  # and it stays that way

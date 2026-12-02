@@ -260,6 +260,17 @@ class ClientsConfig(Strict):
     # Where users ask for help: a Telegram contact (@name, t.me/…) or any https link. Apps show it as a «Support»
     # button (3x-ui subSupportUrl → support-url); the invitation and the subscription page mention it too.
     support_url: str = ""
+    # A note every user sees in the app (3x-ui subAnnounce → the «announce» header: Happ, INCY and others show it),
+    # e.g. «Плановые работы в субботу». Empty: a text set in the panel itself stays.
+    announce: str = ""
+
+    @field_validator("announce")
+    @classmethod
+    def _announce(cls, v: str) -> str:
+        v = "\n".join(" ".join(line.split()) for line in str(v or "").strip().splitlines()).strip()
+        if len(v) > 200:
+            raise ValueError("объявление: не длиннее 200 символов — больше приложения не показывают")
+        return v
 
     @field_validator("support_url")
     @classmethod
@@ -322,6 +333,22 @@ def set_support_url(path: Path, url: str) -> None:
         doc["clients"] = clients
     else:
         doc.pop("clients", None)
+    path.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def set_announce(path: Path, text: str) -> None:
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    clients = doc.get("clients") or {}
+    text = ClientsConfig._announce(text)
+    if text:
+        clients["announce"] = text
+    else:
+        clients.pop("announce", None)
+    if clients:
+        doc["clients"] = clients
+    else:
+        doc.pop("clients", None)
+    FleetConfig.model_validate(doc)
     path.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 

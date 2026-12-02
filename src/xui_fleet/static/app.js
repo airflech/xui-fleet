@@ -176,6 +176,19 @@ $('supportForm').addEventListener('submit', (e) => {
   if (url === (overview.master.supportUrl || '')) { $('dlgSupport').close(); return; }
   start('/api/master/support', { url }, e.target);
 });
+function openAnnounce() {
+  closeMenus(); $('dlgDomains').close();
+  resetForm($('announceForm')); $('announce_text').value = overview.master.announce || '';
+  $('announceCount').textContent = $('announce_text').value.length;
+  $('dlgAnnounce').showModal();
+}
+$('announce_text').addEventListener('input', (e) => { $('announceCount').textContent = e.target.value.length; });
+$('announceForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('announce_text').value.trim();
+  if (text === (overview.master.announce || '')) { $('dlgAnnounce').close(); return; }
+  start('/api/master/announce', { text }, e.target);
+});
 function openVpnName() {
   closeMenus(); $('dlgDomains').close();
   resetForm($('vpnNameForm')); $('vpn_name').value = overview.master.vpnName || '';
@@ -316,6 +329,7 @@ function renderDomains() {
   row('Резервный домен', rsv || 'не задан — подписка держится на одном домене', rsv ? domainState(rsv) : null, rsv ? 'Изменить' : 'Добавить', openReserve);
   row('Название VPN в приложениях', m.vpnName || 'не задано — приложения показывают адрес', null, m.vpnName ? 'Изменить' : 'Задать', openVpnName);
   row('Поддержка — кнопка в Happ', m.supportUrl || 'не задана — пользователям некуда написать из приложения', null, m.supportUrl ? 'Изменить' : 'Задать', openSupport);
+  row('Объявление в приложениях', m.announce || 'нет', null, m.announce ? 'Изменить' : 'Написать', openAnnounce);
   row('Приложения, которые получают подписку', APPS_MODE[appsMode()], null, 'Изменить', openApps);
   if (rsv) {
     row('Адреса подключений через ' + hub(), ADDR_MODE[m.addressMode || 'main'], null, 'Изменить', openAddr);

@@ -694,6 +694,23 @@ class Fleet:
         return (f"Готово: в Happ появится кнопка «Поддержка» ({url}) после обновления подписки" if url
                 else "Готово: ссылка на поддержку убрана")
 
+    def set_announce(self) -> str:
+        """Put clients.announce into the panel (3x-ui subAnnounce → the note apps show). An empty one clears it."""
+        text = self.cfg.clients.announce
+        self.backup_before("перед изменением объявления")
+        with self.master_panel(provision=False) as panel:
+            s = panel.settings()
+            if str(s.get("subAnnounce") or "") == text:
+                return "Объявление уже такое"
+            s["subAnnounce"] = text
+            panel.update_settings(s)
+            panel.restart_panel()
+            time.sleep(4)
+            panel.wait_ready(90)
+        self.log("мастер: объявление в приложениях — " + text.replace("\n", " ") if text else "мастер: объявление убрано")
+        return ("Готово: пользователи увидят объявление после обновления подписки (приложения обновляют её раз в несколько часов)"
+                if text else "Готово: объявление убрано")
+
     def set_vpn_name(self) -> str:
         """Put clients.vpn_name into the panel (3x-ui subTitle → the title apps show). An empty name clears it."""
         name = self.cfg.clients.vpn_name

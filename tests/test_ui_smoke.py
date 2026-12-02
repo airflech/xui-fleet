@@ -317,3 +317,29 @@ def test_telegram_dialog_connects_a_bot_then_saves_the_recipient_and_fits_a_phon
         assert body["events"] == ["servers", "cascades", "load", "logins"]
         browser.close()
     assert not errors, errors
+
+
+def test_announcement_dialog_counts_characters_and_sends_the_text(page_url):
+    """«Объявление в приложениях»: opened from the subscription settings, counts up to 200 and sends the text."""
+    import json
+    errors, sent = [], []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1100, "height": 800})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+
+        def post(route):
+            sent.append(json.loads(route.request.post_data or "{}"))
+            route.fulfill(json={"ok": True})
+        page.route("**/api/master/announce", post)
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.evaluate("pollJob = async () => {}; refresh = async () => {}; showTab('servers'); openAnnounce()")
+        page.wait_for_selector("#dlgAnnounce[open]")
+        page.fill("#announce_text", "В субботу с 10 до 12 — плановые работы")
+        assert page.inner_text("#announceCount") == "38"
+        page.click("#announceForm button[type=submit]")
+        page.wait_for_timeout(300)
+        assert sent == [{"text": "В субботу с 10 до 12 — плановые работы"}]
+        browser.close()
+    assert not errors, errors

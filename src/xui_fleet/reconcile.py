@@ -981,9 +981,23 @@ class Reconciler:
                     settings[key] = ours
                     if "сообщения об окончании подписки — по-русски" not in changed:
                         changed.append("сообщения об окончании подписки — по-русски")
+        announce = self.cfg.clients.announce
+        if announce and str(settings.get("subAnnounce") or "") != announce:  # empty: one set in the panel stays
+            settings["subAnnounce"] = announce
+            changed.append("объявление в приложениях")
         if "subHappNotificationExpire" in settings and settings.get("subHappNotificationExpire") is not True:
             settings["subHappNotificationExpire"] = True
             changed.append("Happ напоминает об окончании подписки")
+        # Happ's banner «подписка заканчивается через N дней» (3 days before and after the end, with the renew button).
+        if "subHappSubExpire" in settings and settings.get("subHappSubExpire") is not True:
+            settings["subHappSubExpire"] = True
+            changed.append("Happ показывает, сколько дней осталось до конца подписки")
+        # 3x-ui sends every Happ header above (reminders, the banner, the renew button) only with «Happ auto-detect» on;
+        # without it they were set but never reached the app. It adds nothing else of note: the fields left empty send
+        # nothing, and its own default asks Happ to lock the local proxy with a password.
+        if "subHappAutoDetect" in settings and settings.get("subHappAutoDetect") is not True:
+            settings["subHappAutoDetect"] = True
+            changed.append("подписка передаёт Happ напоминания о сроке")
         if support and "subHappSubExpireButtonLink" in settings and not settings.get("subHappSubExpireButtonLink"):
             settings["subHappSubExpireButtonLink"] = support
             changed.append("кнопка продления в Happ ведёт в поддержку")

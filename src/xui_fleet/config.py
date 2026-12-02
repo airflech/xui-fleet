@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Set
+from typing import Any, Dict, List, Optional, Tuple, Set
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -468,6 +468,20 @@ def set_extra_direct(path: Path, entries: List[str]) -> List[str]:
     return list(load_config(path).routing.extra_direct)
 
 
+def set_telegram(path: Path, **fields: Any) -> TelegramNotify:
+    """Change the Telegram alerts in fleet.yaml; only the given fields, the rest stays."""
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    notify = dict(doc.get("notify") or {})
+    tg = dict(notify.get("telegram") or {})
+    tg.update({k: v for k, v in fields.items() if v is not None})
+    checked = TelegramNotify.model_validate(tg)
+    notify["telegram"] = {k: v for k, v in checked.model_dump().items()
+                          if v != TelegramNotify.model_fields[k].get_default(call_default_factory=True) or k == "enabled"}
+    doc["notify"] = notify
+    _save_doc(path, doc)
+    return checked
+
+
 def set_allowed_apps(path: Path, apps: List[str]) -> None:
     doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     clients = doc.get("clients") or {}
@@ -513,6 +527,51 @@ class RoutingConfig(Strict):
         return out
 
 
+# What the Telegram bot of the master's 3x-ui reports, as friendly groups → 3x-ui's event names.
+TG_EVENTS = {
+    "servers": ("node.down", "node.up", "xray.crash"),   # a node gone or back, Xray on the master crashed
+    "cascades": ("outbound.down", "outbound.up"),        # an exit of the master (a cascade, WARP) stopped / works again
+    "load": ("cpu.high", "memory.high"),                 # the master's CPU or memory over 80 %
+    "logins": ("login.attempt",),                        # someone logged in to the panel (or tried)
+}
+
+
+class TelegramNotify(Strict):
+    """Alerts from the bot built into the master's 3x-ui: it runs on the server around the clock, this computer may
+    be off. The token is a secret and lives in the app's state, not here."""
+    enabled: bool = False
+    chat_id: str = ""                    # who gets the alerts: Telegram IDs, comma-separated («-100…» — a group)
+    events: List[str] = Field(default_factory=lambda: ["servers", "cascades", "load"])
+    report: str = Field("daily", pattern="^(daily|weekly)$")  # servers, traffic, who runs out soon
+    backup: bool = False                 # the master's database attached to the daily report
+    expire_days: int = Field(3, ge=0, le=60)      # «subscription ends in N days» (0 — off)
+    traffic_gb: int = Field(1, ge=0, le=10000)    # «N GB of the quota left» (0 — off)
+
+    @field_validator("chat_id")
+    @classmethod
+    def _ids(cls, v: str) -> str:
+        import re as _re
+        v = ",".join(p.strip() for p in str(v or "").split(",") if p.strip())
+        if v and not _re.fullmatch(r"-?\d{3,20}(:\d+)?(,-?\d{3,20}(:\d+)?)*", v):
+            raise ValueError("Telegram ID — число (у группы начинается с -100), несколько — через запятую")
+        return v
+
+    @field_validator("events")
+    @classmethod
+    def _events(cls, v: List[str]) -> List[str]:
+        bad = [e for e in v if e not in TG_EVENTS]
+        if bad:
+            raise ValueError(f"неизвестные события: {', '.join(bad)}")
+        return [e for e in TG_EVENTS if e in v]
+
+    def panel_events(self) -> str:
+        return ",".join(e for g in self.events for e in TG_EVENTS[g])
+
+
+class NotifyConfig(Strict):
+    telegram: TelegramNotify = TelegramNotify()
+
+
 class PanelConfig(Strict):
     version: str = "v3.11.0"  # pinned 3x-ui release, identical on every server
 
@@ -533,6 +592,7 @@ class FleetConfig(Strict):
     users: List[UserConfig] = Field(default_factory=list)
     clients: ClientsConfig = ClientsConfig()
     routing: RoutingConfig = RoutingConfig()
+    notify: NotifyConfig = NotifyConfig()
 
     @field_validator("nodes", "users", mode="before")
     @classmethod

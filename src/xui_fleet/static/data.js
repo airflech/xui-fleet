@@ -63,6 +63,8 @@ async function refresh() {
     $('btnDomains').disabled = !m.prepared;
     $('directNow').textContent = directSummary();
     $('btnDirect').disabled = !m.prepared;
+    $('telegramNow').textContent = telegramSummary();
+    $('btnTelegram').disabled = !m.prepared;
     if ($('dlgDomains').open) renderDomains();
   }
   $('notready').classList.toggle('hidden', !configured || overview.master.prepared || running);

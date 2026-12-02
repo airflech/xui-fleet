@@ -276,3 +276,44 @@ def test_an_unlimited_user_is_not_renewed_into_a_one_month_term(page_url):
         assert page.input_value("#u_name") == "Маша-телефон"
         browser.close()
     assert not errors, errors
+
+
+def test_telegram_dialog_connects_a_bot_then_saves_the_recipient_and_fits_a_phone(page_url):
+    """«Уведомления в Telegram»: the token first; with a bot, the settings with the /id hint — and on a phone the
+    buttons at the bottom stay on screen (the shared header above two forms once pushed them out)."""
+    import json
+    errors, sent = [], []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 375, "height": 700})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+
+        def post(route):
+            sent.append((route.request.url.split("/api/")[1], json.loads(route.request.post_data or "{}")))
+            route.fulfill(json={"ok": True})
+        page.route("**/api/notify/**", post)
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.evaluate("pollJob = async () => {}; refresh = async () => {}; showTab('servers'); openTelegram()")
+        page.wait_for_selector("#tgConnectForm:not(.hidden)")
+        assert "BotFather" in page.inner_text("#dlgTelegram")
+        page.fill("#tg_token", "123456789:" + "A" * 35)
+        page.click("#tgConnectForm button[type=submit]")
+        page.wait_for_timeout(300)
+        assert sent[-1][0] == "notify/telegram/connect" and sent[-1][1]["token"].startswith("123456789:")
+        page.evaluate("""document.getElementById('dlgTelegram').close();
+          overview.master.telegram = {enabled: true, chat_id: '', events: ['servers', 'cascades', 'load'], report: 'daily',
+            backup: false, expire_days: 3, traffic_gb: 1, bot: 'fleet_test_bot', connected: true}; openTelegram()""")
+        page.wait_for_selector("#tgForm:not(.hidden)")
+        assert "/id" in page.inner_text("#tgNeedId") and page.is_disabled("#tgTest")
+        bottom = page.evaluate("document.querySelector('#tgForm .dlg-f').getBoundingClientRect().bottom")
+        assert bottom <= 700, bottom
+        page.fill("#tg_chat", "123456789, -1001234567890")
+        page.check("#tgForm input[name=ev][value=logins]")
+        page.click("#tgForm button[type=submit]")
+        page.wait_for_timeout(300)
+        url, body = sent[-1]
+        assert url == "notify/telegram" and body["chat_id"] == "123456789,-1001234567890"
+        assert body["events"] == ["servers", "cascades", "load", "logins"]
+        browser.close()
+    assert not errors, errors

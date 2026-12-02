@@ -591,3 +591,63 @@ setupStep(1);
 // A user's name has no spaces (it is the account in the panel): a space typed or pasted becomes a dash at once.
 $('u_name').addEventListener('input', (e) => { const i = e.target, p = i.selectionStart, v = i.value.replace(/\s/g, '-');
   if (v !== i.value) { i.value = v; i.setSelectionRange(p, p); } });
+
+// ---------- Telegram alerts: the bot of the master's 3x-ui ----------
+function tgState() { return (overview && overview.master && overview.master.telegram) || {}; }
+function telegramSummary() {
+  const t = tgState();
+  if (!t.enabled) return 'выключены';
+  if (!t.connected) return 'бот не подключён';
+  if (!t.chat_id) return '@' + t.bot + ' · нужен Telegram ID';
+  return 'включены · @' + t.bot;
+}
+const TG_EVENTS = { servers: 'серверы', cascades: 'каскады', load: 'нагрузка', logins: 'входы в панель' };
+function openTelegram() {
+  closeMenus();
+  const t = tgState(), step1 = !t.connected;  // switched off keeps its bot: «Сохранить» turns it on again
+  $('tgConnectForm').classList.toggle('hidden', !step1);
+  $('tgForm').classList.toggle('hidden', step1);
+  if (step1) { resetForm($('tgConnectForm')); $('dlgTelegram').showModal(); $('tg_token').focus(); return; }
+  const f = $('tgForm'); resetForm(f);
+  const rows = $('tgRows'); rows.textContent = '';
+  const row = (k, v, btn, fn) => { const d = el('div'); const g = el('div', 'grow'); g.appendChild(el('div', 'k', k)); g.appendChild(el('div', 'v', v)); d.appendChild(g);
+    if (btn) { const b = el('button', 'btn sm', btn); b.type = 'button'; b.addEventListener('click', fn); d.appendChild(b); } rows.appendChild(d); };
+  row('Бот', '@' + t.bot, 'Заменить бота', () => { $('tgForm').classList.add('hidden'); $('tgConnectForm').classList.remove('hidden'); resetForm($('tgConnectForm')); $('tg_token').focus(); });
+  if (!t.enabled) row('Сейчас', 'выключены — «Сохранить» включит их снова');
+  row('Получатели', t.chat_id || 'не указаны — сообщения некому отправлять');
+  row('Сообщает', (t.events || []).map((e) => TG_EVENTS[e]).join(', ') || 'только отчёт');
+  const need = $('tgNeedId');
+  need.classList.toggle('hidden', !!t.chat_id);
+  need.textContent = '';
+  if (!t.chat_id) {
+    need.appendChild(document.createTextNode('Последний шаг: откройте '));
+    const a = el('a', null, '@' + t.bot); a.href = 'https://t.me/' + t.bot; a.target = '_blank'; a.rel = 'noopener'; need.appendChild(a);
+    need.appendChild(document.createTextNode(' в Telegram, нажмите «Старт» и отправьте /id — бот ответит числом. Вставьте его ниже и сохраните: придёт проверочное сообщение.'));
+  }
+  f.chat_id.value = t.chat_id || '';
+  for (const cb of f.querySelectorAll('input[name=ev]')) cb.checked = (t.events || []).includes(cb.value);
+  f.report.value = t.report || 'daily'; f.backup.checked = !!t.backup;
+  f.expire_days.value = t.expire_days ?? 3; f.traffic_gb.value = t.traffic_gb ?? 1;
+  $('tgTest').disabled = !t.chat_id || !t.enabled; $('tgOff').classList.toggle('hidden', !t.enabled);
+  $('dlgTelegram').showModal();
+  if (!t.chat_id) f.chat_id.focus();
+}
+$('btnTelegram').addEventListener('click', openTelegram);
+$('tgConnectForm').addEventListener('submit', (e) => { e.preventDefault(); start('/api/notify/telegram/connect', { token: $('tg_token').value.trim() }, e.target); });
+$('tgForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = e.target;
+  start('/api/notify/telegram', { chat_id: f.chat_id.value.replace(/[\s−–]/g, (c) => (c === ' ' || c === '\t' ? '' : '-')),
+    events: [...f.querySelectorAll('input[name=ev]:checked')].map((c) => c.value), report: f.report.value, backup: f.backup.checked,
+    expire_days: f.expire_days.value || 0, traffic_gb: f.traffic_gb.value || 0 }, f);
+});
+$('tgTest').addEventListener('click', async (e) => {
+  const b = e.currentTarget, err = $('tgForm').querySelector('.formerr'), was = b.textContent;
+  err.textContent = ''; b.disabled = true; b.textContent = 'Отправляю…';
+  try { const r = await api('/api/notify/telegram/test', {}); toast(r.message); }
+  catch (x) { err.textContent = x.message; }
+  finally { b.disabled = false; b.textContent = was; }
+});
+$('tgOff').addEventListener('click', () => confirmAction('Отключить уведомления в Telegram?',
+  'Бот на главном сервере перестанет присылать сообщения. Подключить его снова можно в любой момент — токен сохранится.',
+  () => start('/api/notify/telegram/off'), 'Отключить', true));

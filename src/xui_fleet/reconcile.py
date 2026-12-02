@@ -867,7 +867,8 @@ class Reconciler:
             rw = xc.rwarp_tag(name)
             if w_out is not None and (live_tags is None or rw in live_tags or rw in new_hy2):
                 routes[rw] = w_out
-        merged = xc.merge_template(template, routes, self.cfg.routing.ru_direct_on_master, self.cfg.routing.direct_all())
+        merged = xc.merge_template(template, routes, self.cfg.routing.ru_direct_on_master, self.cfg.routing.direct_all(),
+                                  tg_proxy=self.cfg.notify.telegram.enabled)
         if merged != template:
             def apply() -> None:
                 self.panel.save_xray_template(merged)
@@ -994,6 +995,7 @@ class Reconciler:
                 settings["subHostSortMode"] = want
                 changed.append("в подписке сначала основные подключения, резервные копии ниже" if both
                                else "обычный порядок подключений в подписке")
+        self._ensure_telegram(settings, changed)
         if int(settings.get("subUpdates") or 0) == 12:  # 3x-ui's default: changes reach people within 4 hours, not 12
             settings["subUpdates"] = 4
             changed.append("приложения обновляют подписку раз в 4 часа")
@@ -1006,6 +1008,33 @@ class Reconciler:
             time.sleep(4)
             self.panel.wait_ready(90)
         self._do("мастер: " + ", ".join(changed) + ", перезапускаю панель", apply)
+
+    def _ensure_telegram(self, settings: Dict[str, Any], changed: List[str]) -> None:
+        """Alerts from the bot built into the master's 3x-ui (it runs there around the clock). Its way to Telegram is the
+        local SOCKS entry over the cascades (Telegram is blocked from Russia). The token is set once by the app's
+        «connect» step: the panel never shows it back and keeps it when the field comes empty. A bot someone set up
+        in the panel by hand is left alone while xui-fleet's alerts are off."""
+        tg = self.cfg.notify.telegram
+        ours = settings.get("tgBotProxy") == xc.TG_PROXY
+        if not tg.enabled and not ours:
+            return
+        if tg.enabled:
+            want: Dict[str, Any] = {
+                "tgBotEnable": bool(settings.get("hasTgBotToken")), "tgBotProxy": xc.TG_PROXY, "tgBotChatId": tg.chat_id,
+                "tgLang": "ru-RU", "tgEnabledEvents": tg.panel_events(), "tgRunTime": "@" + tg.report,
+                "tgBotBackup": tg.backup, "expireDiff": tg.expire_days, "trafficDiff": tg.traffic_gb}
+            if not settings.get("hasTgBotToken") and tg.chat_id and not self.dry:  # (while connecting: no token yet)
+                self._warn("уведомления в Telegram включены, но у бота нет токена — подключите бота заново")
+        else:
+            want = {"tgBotEnable": False, "tgBotProxy": ""}
+        diff = {k: v for k, v in want.items() if settings.get(k) != v}
+        if not diff:
+            return
+        settings.update(diff)
+        if "tgBotEnable" in diff:
+            changed.append("уведомления в Telegram " + ("включены" if want["tgBotEnable"] else "выключены"))
+        else:
+            changed.append("обновляю уведомления в Telegram")
 
     def _ensure_incy_profile(self, settings: Dict[str, Any], changed: List[str]) -> None:
         """The same «RU напрямую» profile for INCY: 3x-ui sends it to INCY in the subscription body (its own
@@ -1068,7 +1097,8 @@ class Reconciler:
         routes.pop(xc.rhy2_tag(name), None)
         routes.pop(xc.rwarp_tag(name), None)
         routes.pop(xc.rxh_tag(name), None)
-        merged = xc.merge_template(template, routes, self.cfg.routing.ru_direct_on_master, self.cfg.routing.direct_all())
+        merged = xc.merge_template(template, routes, self.cfg.routing.ru_direct_on_master, self.cfg.routing.direct_all(),
+                                  tg_proxy=self.cfg.notify.telegram.enabled)
         if merged != template:
             def apply() -> None:
                 self.panel.save_xray_template(merged)

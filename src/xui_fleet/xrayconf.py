@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 import secrets
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 PREFIX = "fleet-"
 VISION = "xtls-rprx-vision"
@@ -469,8 +469,29 @@ def profile_from_link(link: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+# The way out for the Telegram bot of the master's 3x-ui: Telegram is blocked from Russia, so the bot talks to it
+# through a SOCKS entry that only the server itself can reach, and from there over whichever cascade to a node
+# answers fastest right now (a node that is down is skipped — the alert about it still gets out).
+TG_TAG = f"{PREFIX}tg"
+TG_PORT = 62790  # next to 3x-ui's own API entry (62789), on 127.0.0.1 only
+TG_PROXY = f"socks5://127.0.0.1:{TG_PORT}"
+TG_EXITS = [f"{PREFIX}out-"]  # every cascade exit of the master (prefix match)
+
+
+def _tg_parts(fallback: str) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
+    inbound = {"tag": TG_TAG, "listen": "127.0.0.1", "port": TG_PORT, "protocol": "socks",
+               "settings": {"auth": "noauth", "udp": False}}
+    balancer = {"tag": TG_TAG, "selector": list(TG_EXITS), "strategy": {"type": "leastPing"},
+                "fallbackTag": fallback}  # before the first measurements, or if none answered
+    observatory = {"subjectSelector": list(TG_EXITS),
+                   "pingConfig": {"destination": "https://api.telegram.org/", "interval": "5m", "connectivity": "",
+                                  "timeout": "10s", "sampling": 2}}
+    rule = {"type": "field", "ruleTag": TG_TAG, "inboundTag": [TG_TAG], "balancerTag": TG_TAG}
+    return inbound, balancer, observatory, rule
+
+
 def merge_template(template: Dict[str, Any], routes: Dict[str, Dict[str, Any]],
-                   ru_direct: bool = False, extra_direct: Optional[List[str]] = None) -> Dict[str, Any]:
+                   ru_direct: bool = False, extra_direct: Optional[List[str]] = None, tg_proxy: bool = False) -> Dict[str, Any]:
     """Replace every fleet-managed outbound/rule in the Xray template.
 
     `routes` maps a master inbound tag to the outbound its traffic must leave
@@ -481,7 +502,25 @@ def merge_template(template: Dict[str, Any], routes: Dict[str, Dict[str, Any]],
     outbounds = [o for o in tpl.get("outbounds") or [] if not str(o.get("tag", "")).startswith(managed)]
     routing = tpl.setdefault("routing", {})
     rules = [r for r in routing.get("rules") or [] if not str(r.get("outboundTag", "")).startswith(managed)
-             and not str(r.get("ruleTag", "")).startswith(RU_RULE_TAG)]
+             and not str(r.get("ruleTag", "")).startswith(RU_RULE_TAG) and r.get("ruleTag") != TG_TAG]
+    # The Telegram way out: put back only when wanted and there is a cascade exit to use.
+    tg_in, tg_bal, tg_obs, tg_rule = _tg_parts(sorted(o["tag"] for o in routes.values())[0] if routes else "")
+    # Keys untouched unless something of ours was or will be there: a template is compared as a whole (drift).
+    had_bal = routing.get("balancers")
+    if "inbounds" in tpl or tg_proxy:
+        tpl["inbounds"] = [i for i in tpl.get("inbounds") or [] if i.get("tag") != TG_TAG]
+    balancers = [b for b in had_bal or [] if b.get("tag") != TG_TAG]
+    if tpl.get("burstObservatory", {}).get("subjectSelector") == TG_EXITS:  # ours; someone else's stays
+        tpl.pop("burstObservatory")
+    tg_on = tg_proxy and bool(routes)
+    if tg_on:
+        tpl["inbounds"].append(tg_in)
+        balancers.append(tg_bal)
+        tpl.setdefault("burstObservatory", tg_obs)
+    if balancers:
+        routing["balancers"] = balancers
+    elif had_bal:  # only ours was there
+        routing.pop("balancers", None)
 
     # Russian destinations of the RU entries leave from the master; must precede the cascade rules.
     new_rules = ru_direct_rules(list(routes), extra_direct) if ru_direct and routes else []
@@ -510,5 +549,7 @@ def merge_template(template: Dict[str, Any], routes: Dict[str, Dict[str, Any]],
     while head < len(rules) and rules[head].get("outboundTag") == "warp" and rules[head].get("inboundTag"):
         head += 1
     tpl["outbounds"] = outbounds
+    if tg_on:
+        new_rules.insert(0, tg_rule)
     routing["rules"] = rules[:head] + new_rules + rules[head:]
     return tpl

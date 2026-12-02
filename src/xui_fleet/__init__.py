@@ -1,1 +1,1 @@
-__version__ = "0.19.8"  # also in pyproject.toml; bump it so other computers update
+__version__ = "0.19.9"  # also in pyproject.toml; bump it so other computers update

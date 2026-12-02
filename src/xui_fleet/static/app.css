@@ -319,6 +319,8 @@ dialog { border: 0; padding: 0; border-radius: 16px; background: var(--raised); 
   width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
 dialog::backdrop { background: rgba(10,10,12,.45); backdrop-filter: blur(2px); }
 dialog form, dialog > .dlg { display: flex; flex-direction: column; max-height: calc(100vh - 40px); }
+/* A form under a shared header (the dialog holds two steps): it takes what is left and scrolls its body. */
+dialog > .dlg > form { flex: 1 1 auto; min-height: 0; max-height: none; }
 .dlg-h { padding: 20px 22px 0; }
 .dlg-h h2 { font-size: 17px; }
 .dlg-h p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
@@ -651,3 +653,6 @@ html, body { max-width: 100%; overflow-x: hidden; }
 /* the user card while a change is being saved: nothing else can be pressed */
 #uiBody.saving button, #uiBody.saving input, #uiBody.saving select { pointer-events: none; }
 #uiBody.saving { opacity: .85; }
+/* Telegram alerts */
+.steps { margin: 0 0 12px; padding-left: 20px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; } .steps li { margin: 4px 0; }
+.callout { padding: 10px 12px; border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 10px; font-size: 13.5px; margin: 10px 0 4px; }

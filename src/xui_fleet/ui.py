@@ -31,7 +31,7 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "исправления: бессрочного пользователя нельзя случайно «продлить» до месяца; на телефоне видны метки входящих и таблицы статистики"
+WHATS_NEW = "уведомления в Telegram: бот на главном сервере сообщает о сбоях серверов и каскадов, присылает отчёт и напоминает о сроках пользователей — меню главного сервера → «Уведомления в Telegram»"
 
 
 def _last_backup(fleet: Any) -> int:
@@ -576,6 +576,8 @@ class App:
                            "tls": tls.mode, "domain": tls.domain or "", "reserveDomains": list(tls.reserve_domains),
                            "addressMode": tls.address_mode, "allowedApps": list(cfg.clients.allowed_apps),
                            "vpnName": cfg.clients.vpn_name, "supportUrl": cfg.clients.support_url,
+                           "telegram": dict(cfg.notify.telegram.model_dump(), bot=state.get(cfg.master.name, "tg_bot") or "",
+                                            connected=bool(state.get(cfg.master.name, "tg_token"))),
                            "routing": {"extraDirect": list(cfg.routing.extra_direct), "sets": [x.model_dump() for x in cfg.routing.direct_sets], "ruOnMaster": cfg.routing.ru_direct_on_master,
                                        "clientProfile": cfg.routing.client_profile,
                                        "presets": [dict(v, id=k) for k, v in DIRECT_PRESETS.items()]},

@@ -90,6 +90,14 @@ def main(config: Path) -> int:
                         if isinstance(v, str) and v.startswith(("happ://routing", "incy://routing"))]
         in_profiles = all(set(extra) <= set(pr["DirectSites"]) | set(pr["DirectIp"]) for pr in profiles if pr)
         step(f"сайты напрямую ({len(extra)}) — на главном сервере и в подписке", set(extra) <= on_master and in_profiles and bool(profiles))
+        # Telegram: when switched on, the master's bot is on and reaches Telegram through the cascades
+        tg = app.fleet().cfg.notify.telegram
+        if tg.enabled:
+            with fleet.master_panel(provision=False) as p:
+                s = p.settings()
+            me = app.fleet().telegram_api("getMe")
+            step(f"уведомления в Telegram — бот @{me.get('username')} работает через каскады",
+                 bool(s.get("tgBotEnable")) and s.get("tgBotProxy") == xc.TG_PROXY)
         report = app.fleet(lambda *a: None).check_links()
         step(f"все подключения подписки работают", not report.warnings, "; ".join(report.warnings[:5]))
     except Exception as exc:  # noqa: BLE001

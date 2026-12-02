@@ -995,6 +995,91 @@ class Fleet:
             raise FleetError(f"{name}: WARP всё ещё не пропускает трафик — попробуйте «Перенастроить все серверы»")
         return f"Готово: WARP на {name} работает ({got} мс через главный сервер)"
 
+    # ---- Telegram alerts ---------------------------------------------------
+    def telegram_api(self, method: str, params: Optional[Dict[str, Any]] = None, token: Optional[str] = None) -> Any:
+        """One call of the Telegram Bot API, made on the master through its local SOCKS entry over the cascades — the
+        same way the panel's bot reaches Telegram (it is blocked from Russia), so a success proves that way works.
+        The token travels inside the script on stdin (never in a command line on the server)."""
+        token = token or self.state.get(self.cfg.master.name, "tg_token")
+        if not token:
+            raise FleetError("бот не подключён — нажмите «Подключить бота»")
+
+        def q(v: Any) -> str:
+            return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+        conf = [f"url = {q(f'https://api.telegram.org/bot{token}/{method}')}"]
+        conf += [f"data-urlencode = {q(f'{k}={v}')}" for k, v in (params or {}).items()]
+        script = (f"curl -sS -m 25 --socks5-hostname 127.0.0.1:{xc.TG_PORT} -K - <<'XFTG'\n" + "\n".join(conf) + "\nXFTG\n")
+        ssh = self.ssh(self.cfg.master).connect()
+        try:
+            res = ssh.run(script, check=False, timeout=60)
+        finally:
+            ssh.close()
+        try:
+            body = json.loads(res.out)
+        except ValueError:
+            raise FleetError("Telegram не ответил через каскады главного сервера"
+                             + (f" ({res.err.strip().splitlines()[-1]})" if res.err.strip() else "")
+                             + " — проверьте, что каскады работают") from None
+        if not body.get("ok"):
+            desc = str(body.get("description") or "")
+            if body.get("error_code") == 401 or "Unauthorized" in desc:
+                raise FleetError("Telegram не принял токен — скопируйте его из @BotFather ещё раз целиком")
+            if "chat not found" in desc or "bot was blocked" in desc or body.get("error_code") == 403:
+                raise FleetError("бот не может написать в этот чат — откройте бота в Telegram и нажмите «Старт», "
+                                 "проверьте Telegram ID")
+            raise FleetError(f"Telegram: {desc or 'ошибка'}")
+        return body.get("result")
+
+    def connect_telegram(self, token: str) -> str:
+        """Step 1 of the alerts: the way out to Telegram on the master, the token checked there, then handed to the
+        panel's bot. Who gets the alerts (the Telegram ID) is step 2 — the bot itself tells it with /id."""
+        token = token.strip()
+        import re as _re
+        if not _re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{30,60}", token):
+            raise FleetError("это не похоже на токен бота: он выглядит как 1234567890:AAH… — скопируйте из @BotFather целиком")
+        self.log("Готовлю на главном сервере выход в Telegram через каскады (Telegram заблокирован из России)…")
+        self.apply(skip_provision=True)
+        time.sleep(3)
+        me = None
+        for attempt in range(4):  # the cascade exits are measured right after Xray starts
+            try:
+                me = self.telegram_api("getMe", token=token)
+                break
+            except FleetError as exc:
+                if "токен" in str(exc) or attempt == 3:
+                    raise
+                time.sleep(5)
+        name = (me or {}).get("username") or ""
+        self.log(f"Токен подходит: бот @{name}. Передаю его панели главного сервера…")
+        with self.master_panel(provision=False) as panel:
+            settings = panel.settings()
+            settings["tgBotToken"] = token
+            settings["tgBotEnable"] = True
+            panel.update_settings(settings)
+            panel.restart_panel()
+            time.sleep(4)
+            panel.wait_ready(90)
+        self.state.update(self.cfg.master.name, tg_token=token, tg_bot=name)
+        if self.cfg.notify.telegram.chat_id:
+            self.telegram_test()
+            return f"Готово: бот @{name} подключён, проверочное сообщение отправлено"
+        return f"Готово: бот @{name} подключён. Откройте его в Telegram, отправьте /id и вставьте число в окне уведомлений"
+
+    def telegram_test(self) -> str:
+        tg = self.cfg.notify.telegram
+        if not tg.chat_id:
+            raise FleetError("не указан Telegram ID — кому писать")
+        bot = self.state.get(self.cfg.master.name, "tg_bot") or "бот"
+        for chat in tg.chat_id.split(","):
+            chat_id, _, topic = chat.partition(":")
+            params = {"chat_id": chat_id, "text": "✅ xui-fleet: уведомления работают. Сюда придут сообщения о сбоях серверов"
+                      + (" и каскадов" if "cascades" in tg.events else "") + ", а также отчёт "
+                      + ("каждое утро." if tg.report == "daily" else "раз в неделю.")}
+            if topic:
+                params["message_thread_id"] = topic
+            self.telegram_api("sendMessage", params)
+        return f"Проверочное сообщение от @{bot} отправлено — посмотрите в Telegram"
+
     def ensure_node_warp(self, panel: Panel, node, fresh: bool = False) -> Optional[str]:
         """Own WARP registration on the node, and its WARP entries routed into it. Returns a warning or None."""
         from . import migrate as mg

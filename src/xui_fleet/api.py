@@ -463,6 +463,51 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
     return few if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else many
 
 
+@post("/api/notify/telegram/connect", needs={"token": "str"})
+def _tg_connect(c: Call):
+    """Step 1: the bot's token — checked on the master through the cascades, then given to the panel's bot."""
+    from .config import set_telegram
+    token = c.body["token"]
+    return c.run_change("Подключение бота Telegram", lambda: set_telegram(c.app.path, enabled=True),
+                        lambda log: c.app.fleet(log).connect_telegram(token))
+
+
+@post("/api/notify/telegram", needs={"chat_id": "str?", "report": "enum:daily|weekly?", "backup": "bool?",
+                                     "expire_days": "int?", "traffic_gb": "int?"})
+def _tg_settings(c: Call):
+    """Who gets the alerts and which ones. A new recipient gets a test message right away."""
+    from .config import TelegramNotify, set_telegram
+    cur = c.app.fleet().cfg.notify.telegram
+    fields = {k: c.body.get(k) for k in ("chat_id", "report", "backup", "expire_days", "traffic_gb") if k in c.body}
+    if "events" in c.body:
+        fields["events"] = list(c.body.get("events") or [])
+    fields.setdefault("chat_id", cur.chat_id)
+    new = TelegramNotify.model_validate(dict(cur.model_dump(), **{k: v for k, v in fields.items() if v is not None}, enabled=True))
+    if new == cur:
+        return {"ok": True, "unchanged": True}
+    test = bool(new.chat_id) and new.chat_id != cur.chat_id
+
+    def work(log: Log) -> Any:
+        fleet = c.app.fleet(log)
+        report = fleet.apply(skip_provision=True)
+        if test:
+            log(fleet.telegram_test())
+        return report
+    return c.run_change("Уведомления в Telegram", lambda: set_telegram(c.app.path, enabled=True, **fields), work)
+
+
+@post("/api/notify/telegram/test", idle=True)
+def _tg_test(c: Call):
+    return {"ok": True, "message": c.app.fleet().telegram_test()}
+
+
+@post("/api/notify/telegram/off")
+def _tg_off(c: Call):
+    from .config import set_telegram
+    return c.run_change("Уведомления в Telegram выключены", lambda: set_telegram(c.app.path, enabled=False),
+                        lambda log: c.app.fleet(log).apply(skip_provision=True))
+
+
 @post("/api/domain", needs={"domain": "str"})
 def _domain(c: Call):
     domain = c.body["domain"]

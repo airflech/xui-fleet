@@ -269,8 +269,9 @@ class Reconciler:
         for tag, name in wanted.items():
             if tag not in outbounds:
                 continue
+            # Both a deadline and a number of tries: the tries end the wait where no time passes (tests).
             deadline, result = time.time() + self.verify_wait, {}
-            while True:
+            for attempt in range(int(self.verify_wait // 5) + 1):
                 try:
                     result = self.panel.test_outbound(outbounds[tag])
                 except PanelError as exc:

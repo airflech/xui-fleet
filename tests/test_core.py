@@ -1452,9 +1452,11 @@ def test_sub_gate_conf_lets_only_the_apps_through_and_tells_the_others():
 def _gate_fleet(tmp_path, apps, monkeypatch, reload_ok=True):
     from xui_fleet import provision as pv
     from xui_fleet.engine import Fleet
+    from xui_fleet import engine
     from xui_fleet.state import State
     calls = []
     fail = {}
+    monkeypatch.setattr(engine.time, "sleep", lambda s: None)  # the pause while the panel restarts
     monkeypatch.setattr(pv, "sub_gate_facts", lambda ssh: {"ips": ["203.0.113.5"], "ipv6": False, "free": 12096})
     written = {}
 

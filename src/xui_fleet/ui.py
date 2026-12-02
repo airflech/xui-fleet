@@ -31,7 +31,7 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "группы пользователей: «Пользователи» → «Группы» — например, «Друзья» получают только Германию и 50 ГБ в месяц; группу выбирают в карточке пользователя, её лимиты подставляются сами"
+WHATS_NEW = "Telegram без VPN: «Главный сервер» → «Telegram без VPN» — у каждого пользователя в карточке своя ссылка на прокси, Telegram подключается в один тап, без Happ"
 
 
 def _repair_and_tell(app: Any, log: Callable[[str], None], title: str, method: str, name: str) -> Any:
@@ -603,7 +603,7 @@ class App:
                 "master": {"name": cfg.master.name, "host": cfg.master.host, "label": cfg.master.label,
                            "tls": tls.mode, "domain": tls.domain or "", "reserveDomains": list(tls.reserve_domains),
                            "addressMode": tls.address_mode, "allowedApps": list(cfg.clients.allowed_apps),
-                           "vpnName": cfg.clients.vpn_name, "supportUrl": cfg.clients.support_url, "announce": cfg.clients.announce,
+                           "telegramProxy": cfg.telegram_proxy.enabled, "vpnName": cfg.clients.vpn_name, "supportUrl": cfg.clients.support_url, "announce": cfg.clients.announce,
                            "telegram": dict(cfg.notify.telegram.model_dump(), bot=state.get(cfg.master.name, "tg_bot") or "",
                                             connected=bool(state.get(cfg.master.name, "tg_token"))),
                            "routing": {"extraDirect": list(cfg.routing.extra_direct), "sets": [x.model_dump() for x in cfg.routing.direct_sets], "ruOnMaster": cfg.routing.ru_direct_on_master,

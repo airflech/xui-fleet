@@ -437,6 +437,7 @@
   <hr>
   <button role="menuitem" id="btnDomains"><svg class="i"><use href="#i-globe"/></svg><span>Домены и адреса<small id="domainsNow"></small></span></button>
   <button role="menuitem" id="btnMasterBilling"><svg class="i"><use href="#i-chart"/></svg><span>Оплата сервера<small id="billingNow"></small></span></button>
+  <button role="menuitem" id="btnTgProxy"><svg class="i"><use href="#i-phone"/></svg><span>Telegram без VPN<small id="tgProxyNow"></small></span></button>
   <button role="menuitem" id="btnTelegram"><svg class="i"><use href="#i-bell"/></svg><span>Уведомления в Telegram<small id="telegramNow"></small></span></button>
   <button role="menuitem" id="btnDirect"><svg class="i"><use href="#i-ext"/></svg><span>Сайты напрямую, мимо VPN<small id="directNow"></small></span></button>
   <hr>
@@ -638,6 +639,23 @@
     <div class="formerr" role="alert"></div>
   </div>
   <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgTgProxy"><form id="tgProxyForm">
+  <div class="dlg-h"><h2>Telegram без VPN</h2><p>Прокси для Telegram на главном сервере: пользователь нажимает свою ссылку —
+    Telegram предлагает «Подключить прокси», и дальше работает сам, без Happ и без VPN. Удобно для родственников, которым
+    нужен только Telegram.</p></div>
+  <div class="dlg-b">
+    <ul class="plain">
+      <li>У каждого пользователя своя ссылка — она в его карточке («Telegram без VPN»). Выключили пользователя — его ссылка перестала работать.</li>
+      <li>В Telegram прокси ходит через каскады: из России Telegram заблокирован.</li>
+      <li>Снаружи это обычный HTTPS вашего домена: кто проверит порт, увидит ваш сайт.</li>
+      <li>В подписку Happ прокси не попадает — Happ его не понимает.</li>
+    </ul>
+    <div id="tgProxyState" class="callout"></div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Закрыть</button><button class="btn primary" type="submit" id="tgProxyGo">Включить</button></div>
 </form></dialog>
 
 <dialog id="dlgBilling"><form id="billingForm">

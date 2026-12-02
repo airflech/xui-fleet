@@ -422,6 +422,16 @@ def _master_support(c: Call):
                         lambda: set_support_url(c.app.path, url), lambda log: c.app.fleet(log).set_support_url())
 
 
+@post("/api/master/tgproxy", needs={"enabled": "bool"})
+def _telegram_proxy(c: Call):
+    from .config import set_telegram_proxy
+    on = bool(c.body["enabled"])
+    if on == c.app.fleet().cfg.telegram_proxy.enabled:
+        return {"ok": True, "unchanged": True}
+    return c.run_change("Прокси для Telegram: " + ("включаю" if on else "выключаю"),
+                        lambda: set_telegram_proxy(c.app.path, on), lambda log: c.app.fleet(log).apply(skip_provision=True))
+
+
 @post("/api/groups")
 def _groups(c: Call):
     """User groups: which servers the members get, and the limits a new member starts with. When the servers of a group

@@ -472,6 +472,8 @@ def profile_from_link(link: str) -> Optional[Dict[str, Any]]:
 # The way out for the Telegram bot of the master's 3x-ui: Telegram is blocked from Russia, so the bot talks to it
 # through a SOCKS entry that only the server itself can reach, and from there over whichever cascade to a node
 # answers fastest right now (a node that is down is skipped — the alert about it still gets out).
+MTPROTO_TAG = f"{PREFIX}mtproto"
+MTPROTO_ROUTE_PORT = 62791  # where 3x-ui's mtg hands its traffic to Xray (routed like the bot's: the cascades)
 TG_TAG = f"{PREFIX}tg"
 TG_PORT = 62790  # next to 3x-ui's own API entry (62789), on 127.0.0.1 only
 TG_PROXY = f"socks5://127.0.0.1:{TG_PORT}"

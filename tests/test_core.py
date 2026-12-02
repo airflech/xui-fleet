@@ -2133,3 +2133,32 @@ def test_groups_are_written_without_defaults(tmp_path):
     assert [g.name for g in cfg.groups] == ["Семья", "Друзья"] and cfg.group("друзья").total_gb == 50
     set_groups(path, [])
     assert "groups" not in path.read_text(encoding="utf-8")
+
+
+def test_telegram_proxy_on_the_master_goes_through_the_cascades_and_fronts_the_own_site():
+    """«Telegram без VPN»: an MTProto entry on the master, out of the subscription, routed into the cascades' balancer
+    (the template gets it even with the bot off), fronting the master's own site; every user gets a key, the service
+    clients do not; switched off — the entry goes."""
+    from xui_fleet import xrayconf as xc
+    panel = FakePanel()
+    doc = {"master": {"name": "ru", "host": "9.9.9.9", "tls": {"mode": "domain", "domain": "v.example"}},
+           "users": [{"name": "alice"}], "nodes": [{"name": "de", "host": "de.example"}],
+           "telegram_proxy": {"enabled": True}}
+    cfg = FleetConfig.model_validate(doc)
+    access = _access(["de"])
+    Reconciler(panel, cfg).run(access)
+    mt = next(i for i in panel.inbounds() if i["tag"] == xc.MTPROTO_TAG)
+    s = mt["settings"]
+    assert mt["protocol"] == "mtproto" and mt["excludeFromSub"] is True and int(mt["port"]) != 443
+    assert s["fakeTlsDomain"] == "v.example" and s["domainFronting"] == {"ip": "127.0.0.1", "port": 443}
+    assert s["routeThroughXray"] and s["outboundTag"] == xc.TG_TAG
+    assert any(b.get("tag") == xc.TG_TAG for b in panel.template["routing"]["balancers"])  # the bot is off
+    assert mt["id"] in panel._clients["alice"]["inboundIds"]
+    assert mt["id"] in panel._clients[cfg.clients.check_email]["inboundIds"]  # the live check tests it
+    assert mt["id"] not in panel._clients[cfg.clients.bridge_email]["inboundIds"]
+    mt["settings"]["domainFronting"]["proxyProtocol"] = False  # what the panel adds of its own
+    assert Reconciler(panel, cfg).run(_stale(access)).changes == []
+    doc["telegram_proxy"] = {}
+    Reconciler(panel, FleetConfig.model_validate(doc)).run(_stale(access))
+    assert not any(i["tag"] == xc.MTPROTO_TAG for i in panel.inbounds())
+    assert not any(b.get("tag") == xc.TG_TAG for b in panel.template["routing"].get("balancers", []))

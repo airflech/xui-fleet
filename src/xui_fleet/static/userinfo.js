@@ -133,6 +133,18 @@ function renderUserInfo(u) {
   }
   is.appendChild(ir); body.appendChild(is);
 
+  // Telegram without a VPN: the user's own proxy link
+  if (u.telegramProxy) {
+    const tp = el('div', 'sect'); const ht = el('h3'); ht.appendChild(icon('phone')); ht.appendChild(document.createTextNode('Telegram без VPN')); tp.appendChild(ht);
+    const tr = el('div', 'rows'); const row = el('div'); const g = el('div', 'grow');
+    g.appendChild(el('div', null, 'Своя ссылка на прокси: открыть на телефоне → «Подключить прокси».'));
+    g.appendChild(el('div', 'sub', 'Telegram заработает без Happ. Перешлите её пользователю в любом мессенджере.'));
+    row.appendChild(g);
+    const cb = el('button', 'btn sm'); cb.type = 'button'; cb.appendChild(icon('copy')); cb.appendChild(document.createTextNode('Ссылка'));
+    cb.addEventListener('click', () => copy(u.telegramProxy, 'Прокси для Telegram — ' + infoUser)); row.appendChild(cb);
+    tr.appendChild(row); tp.appendChild(tr); body.appendChild(tp);
+  }
+
   // settings
   const ss = el('div', 'sect');
   ss.appendChild(el('h3', null, 'Настройки'));

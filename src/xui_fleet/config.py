@@ -650,6 +650,13 @@ class TelegramNotify(Strict):
         return ",".join(e for g in self.events for e in TG_EVENTS[g])
 
 
+class TelegramProxy(Strict):
+    """An MTProto proxy on the master (3x-ui's mtg): Telegram works without a VPN app — one tap on a link. It reaches
+    Telegram through the cascades (blocked from Russia); a stranger probing the port sees the master's own site."""
+    enabled: bool = False
+    port: int = Field(0, ge=0, le=65535)  # 0 — a free one of master.cascade_ports
+
+
 class NotifyConfig(Strict):
     telegram: TelegramNotify = TelegramNotify()
 
@@ -676,6 +683,7 @@ class FleetConfig(Strict):
     routing: RoutingConfig = RoutingConfig()
     notify: NotifyConfig = NotifyConfig()
     groups: List[UserGroup] = Field(default_factory=list)
+    telegram_proxy: TelegramProxy = TelegramProxy()
 
     @model_validator(mode="after")
     def _groups(self) -> "FleetConfig":
@@ -989,6 +997,20 @@ def set_groups(path: Path, groups: List[dict]) -> List[UserGroup]:
         doc.pop("groups", None)
     _save_doc(path, doc)
     return parsed
+
+
+def set_telegram_proxy(path: Path, enabled: bool) -> None:
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    tp = dict(doc.get("telegram_proxy") or {})
+    if enabled:
+        tp["enabled"] = True
+    else:
+        tp.pop("enabled", None)
+    if tp:
+        doc["telegram_proxy"] = tp
+    else:
+        doc.pop("telegram_proxy", None)
+    _save_doc(path, doc)
 
 
 def set_billing(path: Path, name: str, paid_until: str, months: int = 1, note: str = "") -> Optional[Billing]:

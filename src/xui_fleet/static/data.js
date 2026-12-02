@@ -64,6 +64,8 @@ async function refresh() {
     $('directNow').textContent = directSummary();
     $('btnDirect').disabled = !m.prepared;
     $('telegramNow').textContent = telegramSummary();
+    $('tgProxyNow').textContent = m.telegramProxy ? 'включено — ссылки в карточках' : 'прокси MTProto: Telegram в один тап';
+    $('btnTgProxy').disabled = !m.prepared;
     { const bt = billingText(overview.master.billing); $('billingNow').textContent = bt ? bt.text : 'не указана — без напоминаний'; }
     $('btnTelegram').disabled = !m.prepared;
     if ($('dlgDomains').open) renderDomains();

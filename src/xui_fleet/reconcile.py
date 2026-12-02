@@ -219,6 +219,7 @@ class Reconciler:
         self._ensure_master_hosts()
         self._ensure_routes(direct, cascade, bridge_id)
         self._ensure_users(direct, cascade)
+        self._ensure_telegram_proxy()
         self._ensure_subscription_settings()
         self._collect_subscriptions()
         self._sync_node_tags(node_ids)
@@ -869,7 +870,7 @@ class Reconciler:
             if w_out is not None and (live_tags is None or rw in live_tags or rw in new_hy2):
                 routes[rw] = w_out
         merged = xc.merge_template(template, routes, self.cfg.routing.ru_direct_on_master, self.cfg.routing.direct_all(),
-                                  tg_proxy=self.cfg.notify.telegram.enabled)
+                                  tg_proxy=self.cfg.notify.telegram.enabled or self.cfg.telegram_proxy.enabled)
         if merged != template:
             def apply() -> None:
                 self.panel.save_xray_template(merged)
@@ -966,6 +967,57 @@ class Reconciler:
         for missing, emails in groups.items():
             self._do(f"мастер: подключаю {len(emails)} клиент(ов) к {len(missing)} новым inbound",
                      lambda e=emails, m=list(missing): self.panel.attach_clients(e, m))
+
+    # ---- the Telegram proxy (MTProto) ----------------------------------
+    def mtproto_settings(self) -> Dict[str, Any]:
+        """What the proxy entry is: FakeTLS under the master's own domain; what is not a client of the proxy goes to
+        the master's site (nginx on 443) — a stranger sees that site; Telegram is reached through the cascades."""
+        tls = self.cfg.tls_for(self.cfg.master)
+        out: Dict[str, Any] = {"fakeTlsDomain": tls.domain or "www.cloudflare.com", "routeThroughXray": True,
+                               "routeXrayPort": xc.MTPROTO_ROUTE_PORT, "outboundTag": xc.TG_TAG}
+        if tls.domain and self.cfg.defaults.hardening.cover_site:
+            out["domainFronting"] = {"ip": "127.0.0.1", "port": 443}
+        return out
+
+    def _ensure_telegram_proxy(self) -> None:
+        tp = self.cfg.telegram_proxy
+        cur = self._inbounds_by_tag().get(xc.MTPROTO_TAG)
+        if not tp.enabled or not self.cfg.nodes:
+            if cur is not None:
+                self._do("мастер: убираю прокси для Telegram", lambda: self.panel.delete_inbound(cur["id"]))
+            elif tp.enabled:
+                self._warn("прокси для Telegram: нужен хотя бы один зарубежный сервер — через него прокси ходит в Telegram")
+            return
+        want = self.mtproto_settings()
+        if cur is None:
+            used = {int(i["port"]) for i in self.panel.inbounds() if not i.get("nodeId")}
+            port = tp.port or _free_port(self.cfg.master.cascade_ports, used | self._master_reserved() | {443})
+            payload = {"enable": True, "remark": "Telegram-прокси", "listen": "", "port": port, "protocol": "mtproto",
+                       "tag": xc.MTPROTO_TAG, "expiryTime": 0, "total": 0, "excludeFromSub": True,  # Happ cannot use it
+                       "settings": dict(want, clients=[]), "streamSettings": {}, "sniffing": {}}
+            cur = self._do(f"мастер: создаю прокси для Telegram (:{port})", lambda: self.panel.add_inbound(payload))
+            if not cur:
+                return
+        else:
+            settings = cur.get("settings") or {}
+            # the panel may add fields of its own (proxyProtocol: false…): only ours are compared
+            same = lambda a, b: all(a.get(k) == v for k, v in b.items()) if isinstance(b, dict) and isinstance(a, dict) else a == b
+            if any(not same(settings.get(k), v) for k, v in want.items()) or (tp.port and int(cur["port"]) != tp.port) \
+                    or not cur.get("excludeFromSub"):
+                update = xc._clean(cur)
+                update.update(settings=dict(settings, **{k: dict(settings.get(k) or {}, **v) if isinstance(v, dict) else v
+                                                         for k, v in want.items()}),
+                              excludeFromSub=True, port=tp.port or cur["port"])
+                self._do("мастер: обновляю прокси для Telegram", lambda: self.panel.update_inbound(cur["id"], update))
+        # every user gets their own key (the panel makes it on attach); the bridge does not need one, the check client
+        # gets one so the live check can test the proxy without touching real users
+        service = {self.cfg.clients.bridge_email}
+        clients = [_client_view(c) for c in self.panel.clients()]
+        missing = [c["email"] for c in clients if c.get("email") and c["email"] not in service
+                   and cur["id"] not in (c.get("inboundIds") or []) and (c.get("inboundIds") or [])]
+        if missing:
+            self._do(f"мастер: даю прокси для Telegram {len(missing)} пользовател(ям)",
+                     lambda: self.panel.attach_clients(missing, [cur["id"]]))
 
     # ---- subscription ---------------------------------------------------
     def _ensure_subscription_settings(self) -> None:
@@ -1150,7 +1202,7 @@ class Reconciler:
         routes.pop(xc.rwarp_tag(name), None)
         routes.pop(xc.rxh_tag(name), None)
         merged = xc.merge_template(template, routes, self.cfg.routing.ru_direct_on_master, self.cfg.routing.direct_all(),
-                                  tg_proxy=self.cfg.notify.telegram.enabled)
+                                  tg_proxy=self.cfg.notify.telegram.enabled or self.cfg.telegram_proxy.enabled)
         if merged != template:
             def apply() -> None:
                 self.panel.save_xray_template(merged)

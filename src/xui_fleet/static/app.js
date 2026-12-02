@@ -176,6 +176,21 @@ $('supportForm').addEventListener('submit', (e) => {
   if (url === (overview.master.supportUrl || '')) { $('dlgSupport').close(); return; }
   start('/api/master/support', { url }, e.target);
 });
+// ---------- Telegram without a VPN (MTProto proxy on the master) ----------
+$('btnTgProxy').addEventListener('click', () => {
+  closeMenus(); resetForm($('tgProxyForm'));
+  const on = !!overview.master.telegramProxy, nodes = (overview.nodes || []).length;
+  $('tgProxyState').textContent = on ? 'Включено. Ссылки — в карточках пользователей.'
+    : nodes ? 'Выключено. «Включить» — главный сервер получит прокси (около минуты), у пользователей появятся ссылки.'
+    : 'Нужен хотя бы один зарубежный сервер: через него прокси ходит в Telegram.';
+  $('tgProxyGo').textContent = on ? 'Выключить' : 'Включить';
+  $('tgProxyGo').className = 'btn ' + (on ? 'danger' : 'primary'); $('tgProxyGo').disabled = !on && !nodes;
+  $('dlgTgProxy').showModal();
+});
+$('tgProxyForm').addEventListener('submit', (e) => {
+  e.preventDefault(); start('/api/master/tgproxy', { enabled: !overview.master.telegramProxy }, e.target);
+});
+
 // ---------- user groups ----------
 // The dialog edits a draft; «Сохранить» sends it whole. A group's name is fixed once made: the members carry it.
 let groupsDraft = [], groupEditing = -1;

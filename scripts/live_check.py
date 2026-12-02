@@ -105,6 +105,25 @@ def main(config: Path) -> int:
             me = app.fleet().telegram_api("getMe")
             step(f"уведомления в Telegram — бот @{me.get('username')} работает через каскады",
                  bool(s.get("tgBotEnable")) and s.get("tgBotProxy") == xc.TG_PROXY)
+        # «Telegram без VPN»: the test user has a proxy link, and from outside the port is the own site over HTTPS
+        if app.fleet().cfg.telegram_proxy.enabled:
+            import re
+            import ssl
+            import urllib.parse
+            import urllib.request
+            link = app.fleet().user_detail(name).get("telegramProxy") or ""
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(link).query)
+            host, port = (q.get("server") or [""])[0], (q.get("port") or [""])[0]
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+
+            def title(url):
+                body = urllib.request.urlopen(url, timeout=15, context=ctx).read(200_000).decode("utf-8", "replace")
+                m = re.search(r"<title>([^<]*)", body)
+                return m.group(1).strip() if m else ""
+            mask = bool(host and port) and title(f"https://{host}:{port}/") == title(f"https://{host}/")
+            step(f"Telegram без VPN — ссылка у {name}, порт {port} снаружи выглядит как сайт",
+                 link.startswith("https://t.me/proxy?") and "secret=ee" in link and mask)
         report = app.fleet(lambda *a: None).check_links()
         step(f"все подключения подписки работают", not report.warnings, "; ".join(report.warnings[:5]))
     except Exception as exc:  # noqa: BLE001

@@ -1803,7 +1803,8 @@ class Fleet:
             rec = rec.get("client") if isinstance(rec.get("client"), dict) else rec
             client = dict(client, **{k: rec[k] for k in ("trafficReset", "trafficResetDay", "group") if k in rec})
         except PanelError:
-            pass
+            rec = {}
+        proxy = self._telegram_proxy_link(panel, rec.get("secret") or "") if self.cfg.telegram_proxy.enabled else ""
         names = stats.server_names(panel.nodes(), self.cfg.master.name)
         devices = panel.client_devices(name)
         row = stats.summarize([client], names, panel.onlines_by_server(), panel.ips_by_server(),
@@ -1812,7 +1813,18 @@ class Fleet:
         row["deviceList"] = sorted((stats.device_view(d) for d in devices), key=lambda d: -d["lastSeen"])
         row["ipList"] = [{"ip": i.get("ip", ""), "time": i.get("time", ""), "server": i.get("node") or self.cfg.master.name}
                          for i in ips]
+        row["telegramProxy"] = proxy
         return row
+
+    def _telegram_proxy_link(self, panel: Panel, secret: str) -> str:
+        """The user's own link to the Telegram proxy: opens Telegram and offers to use it (t.me works in any messenger)."""
+        from urllib.parse import urlencode
+        from . import xrayconf as xc
+        entry = next((i for i in panel.inbounds() if i.get("tag") == xc.MTPROTO_TAG), None)
+        if not entry or not secret:
+            return ""
+        host = self.cfg.tls_for(self.cfg.master).domain or self.cfg.master.host
+        return "https://t.me/proxy?" + urlencode({"server": host, "port": entry["port"], "secret": secret})
 
     def set_user_limits(self, name: str, devices: Any, ips: Any) -> None:
         """Limits live in the panel (fleet.yaml only seeds new users), so `apply` never undoes them."""

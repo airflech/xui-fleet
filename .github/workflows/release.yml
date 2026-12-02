@@ -33,10 +33,34 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q tests/test_ui_smoke.py
 
+  pdf:
+    # The same Markdown as the site, printed by Chromium: docs/ → xui-fleet-docs-<version>.pdf. Runs alongside the
+    # tests, in the Debian-based python image: there Chromium's system packages take seconds, while on the bare
+    # Ubuntu runner apt fetched them for six minutes. On main it only checks that the PDF still builds.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container: python:3.12
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install --root-user-action=ignore -q -e ".[docs]"
+      - run: python -m playwright install --with-deps chromium
+      - name: Build the PDF
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          python scripts/build_docs_pdf.py --out "dist/xui-fleet-docs-$v.pdf" --version "$v"
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-pdf
+          path: dist/*.pdf
+          retention-days: 1
+
   release:
     # A tag v1.2.3 publishes the installer for that version; the app updates itself from here.
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, ui]
+    # The PDF may fail: the release goes out without it, but only after the tests passed.
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.test.result == 'success' && needs.ui.result == 'success'
+    needs: [test, ui, pdf]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -66,15 +90,13 @@ jobs:
           find dist -name __pycache__ -prune -exec rm -rf {} +
           chmod +x "dist/xui-fleet/Запустить xui-fleet.command" "dist/xui-fleet/Запустить xui-fleet.sh" dist/xui-fleet/scripts/start-unix.sh
           (cd dist && zip -qr "xui-fleet-$v.zip" xui-fleet && sha256sum "xui-fleet-$v.zip" > "xui-fleet-$v.zip.sha256")
-      - name: Build the documentation PDF
-        # The same Markdown as the site, printed by Chromium: docs/ → xui-fleet-docs-<version>.pdf.
+      - name: The documentation PDF, built alongside the tests
         # Never holds the release back: the app updates from the zip, the PDF is a bonus.
+        uses: actions/download-artifact@v8
         continue-on-error: true
-        run: |
-          v=${GITHUB_REF_NAME#v}
-          pip install -q -e ".[docs]"
-          python3 -m playwright install --with-deps chromium
-          python3 scripts/build_docs_pdf.py --out "dist/xui-fleet-docs-$v.pdf" --version "$v"
+        with:
+          name: docs-pdf
+          path: dist
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}

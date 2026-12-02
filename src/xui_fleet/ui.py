@@ -31,7 +31,26 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "оплата серверов: укажите, до какого числа оплачен сервер (⋯ сервера → «Оплата сервера») — за неделю он появится в «Требует внимания», а за 7, 3 и 1 день придёт напоминание в Telegram"
+WHATS_NEW = "Telegram: приложение сообщает и о своём — что починило само (WARP, сайт маскировки) и с каким результатом, и о несделанном бэкапе главного сервера"
+
+
+def _repair_and_tell(app: Any, log: Callable[[str], None], title: str, method: str, name: str) -> Any:
+    """A repair the app started by itself (nobody pressed a button): its outcome also goes to Telegram, since the
+    master's own bot knows nothing about it."""
+    try:
+        out = getattr(app.fleet(log), method)(name)
+    except Exception as exc:
+        _tell(app, f"🛠 xui-fleet: {title} — не получилось: {exc}. Подробности — в журнале операций приложения.")
+        raise
+    _tell(app, f"🛠 xui-fleet: {title} — {out if isinstance(out, str) else 'готово'}")
+    return out
+
+
+def _tell(app: Any, text: str) -> None:
+    try:
+        app.fleet().notify_admin(text[:3500])
+    except Exception as exc:  # noqa: BLE001 — Telegram unreachable: the log and the history still have it
+        print(f"telegram: {exc}", flush=True)
 
 
 def _billing(server: Any) -> Optional[Dict[str, Any]]:
@@ -866,8 +885,8 @@ def serve(config_path: Path, port: int = 8787, open_browser: bool = True, servic
                 fleet = app.fleet()
                 if fleet.state.get(fleet.cfg.master.name, "api_token"):
                     fleet.auto_backup(reason="при запуске интерфейса (прошлому бэкапу больше 12 ч)")
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 — the page shows the age of the last backup; Telegram hears of it too
+            _tell(app, f"⚠ xui-fleet: бэкап главного сервера не сделан — {exc}")
     threading.Thread(target=background_backup, daemon=True).start()
 
     def sync_loop() -> None:
@@ -952,8 +971,8 @@ def serve(config_path: Path, port: int = 8787, open_browser: bool = True, servic
                             if time.time() - float(fleet.state.get(name, key) or 0) < pause:
                                 continue
                             fleet.state.update(name, **{key: time.time()})
-                            app.job.start(title.format(name), lambda log, n=name, m=method: getattr(app.fleet(log), m)(n),
-                                          scope=str(app.path))
+                            app.job.start(title.format(name), lambda log, n=name, m=method, t=title.format(name):
+                                          _repair_and_tell(app, log, t, m, n), scope=str(app.path))
             except Exception as exc:  # a server that does not answer is just a gap in the history
                 print(f"история: {exc}", flush=True)
             time.sleep(60)

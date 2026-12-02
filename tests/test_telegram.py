@@ -171,3 +171,30 @@ def test_the_page_refuses_a_bad_recipient_before_writing(tmp_path):
     with pytest.raises(ValueError, match="Telegram ID"):
         api.dispatch(App(), "POST", "/api/notify/telegram", {"chat_id": "@me"})
     assert path.read_text(encoding="utf-8") == before
+
+
+def test_a_repair_the_app_starts_by_itself_is_told_in_telegram(monkeypatch):
+    """The master's bot knows nothing about what the app fixed on its own: its outcome goes to Telegram, a failure too."""
+    import pytest
+    from xui_fleet import ui
+    told = []
+
+    class F:
+        def heal_reality(self, name):
+            return f"Готово: подключения {name} теперь маскируются под new.example"
+
+        def fix_warp(self, name):
+            raise RuntimeError("Cloudflare не отвечает")
+
+        def notify_admin(self, text):
+            told.append(text)
+            return True
+
+    class A:
+        def fleet(self, log=None):
+            return F()
+    out = ui._repair_and_tell(A(), print, "Автозамена сайта маскировки на de", "heal_reality", "de")
+    assert out.startswith("Готово") and "Автозамена сайта маскировки на de" in told[-1] and "new.example" in told[-1]
+    with pytest.raises(RuntimeError):
+        ui._repair_and_tell(A(), print, "Автопочинка WARP на de", "fix_warp", "de")
+    assert "не получилось" in told[-1] and "Cloudflare не отвечает" in told[-1]

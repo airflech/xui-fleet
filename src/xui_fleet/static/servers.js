@@ -40,6 +40,13 @@ function renderAttention() {
       const i = live.nodes && live.nodes[n.name];
       if (i && i.status !== 'online') add((splitFlag(n.display || n.name)[1] || n.name) + ': не в сети', true, null);
     }
+    for (const n of [m].concat(overview.nodes || [])) {
+      const b = n.billing;
+      if (!b || b.days > 7) continue;
+      const label = n === m ? 'Главный сервер' : (splitFlag(n.display || n.name)[1] || n.name);
+      add(label + ': ' + (b.days < 0 ? 'не оплачен — срок прошёл' : b.days === 0 ? 'оплата сегодня' : 'оплата через ' + plural(b.days, 'день', 'дня', 'дней')),
+        b.days <= 1, () => openBilling(n));
+    }
     if (userStats) {
       const need = Object.keys(live.users || {}).filter((n) => attentionOf(userStats[n]).length);
       if (need.length) add('Пользователи: ' + need.length + ' — срок, трафик или лимиты', false, () => {
@@ -631,6 +638,8 @@ function renderServers() {
       const ping = live.rtt && live.rtt.fromMaster ? live.rtt.fromMaster[n.name] : null;
       if (ok) st.appendChild(el('span', 'muted small num', (ping != null ? ping : info.latency) + ' мс от ' + hub()));
     }
+    const bt = billingText(n.billing);
+    if (bt) { const t = el('button', 'tag ' + bt.cls, bt.text); t.type = 'button'; t.title = 'Оплата сервера'; t.addEventListener('click', () => openBilling(n)); st.appendChild(t); }
     card.appendChild(st);
     if (info && info.status !== 'online') card.appendChild(problem(humanError(info.error),
       'Проверьте, что сервер включён, затем «Обслуживание» → «Перенастроить все серверы». Подключения к другим серверам работают.'));
@@ -707,6 +716,8 @@ function masterCard(m) {
     t.appendChild(d); t.appendChild(document.createTextNode(ok ? 'Работает' : 'Xray остановлен')); st.appendChild(t);
     if (info.uptime) st.appendChild(el('span', 'muted small', 'включён ' + uptimeText(info.uptime)));
   }
+  const bt = billingText(m.billing);
+  if (bt) { const t = el('button', 'tag ' + bt.cls, bt.text); t.type = 'button'; t.title = 'Оплата сервера'; t.addEventListener('click', () => openBilling(m)); st.appendChild(t); }
   card.appendChild(st);
   if (info && info.xrayError) card.appendChild(problem(humanError(info.xrayError), '«Обслуживание» → «Перенастроить все серверы» — сервис перезапустит Xray и проверит настройки.'));
   if (m.domain && domainState(m.domain) === false) {

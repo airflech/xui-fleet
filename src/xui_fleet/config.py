@@ -161,6 +161,40 @@ class Defaults(Strict):
     set: SetConfig = SetConfig()
 
 
+class Billing(Strict):
+    """When the server's rent is paid until, and for how long one payment lasts — for the reminders."""
+    paid_until: str  # YYYY-MM-DD
+    months: int = Field(1, ge=1, le=36)
+    note: str = Field("", max_length=60)  # e.g. «Aeza, 5 €»
+
+    @field_validator("paid_until")
+    @classmethod
+    def _date(cls, v: str) -> str:
+        import datetime as _dt
+        try:
+            return _dt.date.fromisoformat(str(v).strip()).isoformat()
+        except ValueError:
+            raise ValueError("оплачен до: дата в виде ГГГГ-ММ-ДД") from None
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, v: str) -> str:
+        return " ".join(str(v or "").split())
+
+    def days_left(self, today: Any = None) -> int:
+        import datetime as _dt
+        return (_dt.date.fromisoformat(self.paid_until) - (today or _dt.date.today())).days
+
+    def extended(self) -> str:
+        """The date after one more payment: the same day, `months` later (the 31st becomes the month's last day)."""
+        import calendar
+        import datetime as _dt
+        d = _dt.date.fromisoformat(self.paid_until)
+        m = d.month - 1 + self.months
+        y, m = d.year + m // 12, m % 12 + 1
+        return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1])).isoformat()
+
+
 class ServerBase(Strict):
     name: str
     host: str  # IP or DNS name used for SSH and in share links
@@ -168,6 +202,7 @@ class ServerBase(Strict):
     tls: Optional[TLSConfig] = None
     panel_port: Optional[int] = None  # only used for a fresh install
     hardening: Optional[HardeningConfig] = None
+    billing: Optional[Billing] = None  # rent of the server: reminders before it runs out
 
     @field_validator("name")
     @classmethod
@@ -905,6 +940,23 @@ def set_node_label(path: Path, name: str, label: Optional[str], flag: Optional[s
         else:
             node.pop("hide", None)
     _save_doc(path, doc)
+
+
+def set_billing(path: Path, name: str, paid_until: str, months: int = 1, note: str = "") -> Optional[Billing]:
+    """The rent of a server (the master or a node); an empty date forgets it."""
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    servers = [doc.get("master") or {}] + list(doc.get("nodes") or [])
+    server = next((s for s in servers if s.get("name") == name), None)
+    if server is None:
+        raise KeyError(f"сервер {name!r} не найден в настройках")
+    if not str(paid_until or "").strip():
+        server.pop("billing", None)
+        _save_doc(path, doc)
+        return None
+    b = Billing(paid_until=paid_until, months=months, note=note)
+    server["billing"] = {k: v for k, v in b.model_dump().items() if k == "paid_until" or v != Billing.model_fields[k].default}
+    _save_doc(path, doc)
+    return b
 
 
 def set_master_host(path: Path, host: str, ssh: dict) -> None:

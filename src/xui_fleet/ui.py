@@ -31,7 +31,15 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "лимит «столько-то ГБ в месяц»: в карточке пользователя — «Сброс трафика» каждый месяц (нужного числа), неделю или день; панель сама обнулит счётчик и снова включит пользователя, остановленного лимитом"
+WHATS_NEW = "оплата серверов: укажите, до какого числа оплачен сервер (⋯ сервера → «Оплата сервера») — за неделю он появится в «Требует внимания», а за 7, 3 и 1 день придёт напоминание в Telegram"
+
+
+def _billing(server: Any) -> Optional[Dict[str, Any]]:
+    """The rent of a server for the page: until when, the period, the note and the days left."""
+    b = server.billing
+    if not b:
+        return None
+    return {"paidUntil": b.paid_until, "months": b.months, "note": b.note, "days": b.days_left()}
 
 
 def _last_backup(fleet: Any) -> int:
@@ -560,7 +568,7 @@ class App:
                           "realitySwitched": state.get(n.name, "reality_switched"),
                           # what WARP adds to each round trip from this server (measured daily), ms or None
                           "warpMs": (state.get(n.name, "warp_endpoint") or {}).get("added_ms"),
-                          "prepared": bool(state.get(n.name, "api_token")), "access": access(n)})
+                          "prepared": bool(state.get(n.name, "api_token")), "access": access(n), "billing": _billing(n)})
         tls = cfg.tls_for(cfg.master)
         st = cfg.defaults.set
         template = [name for name, on in (
@@ -586,7 +594,7 @@ class App:
                            "country": state.get(cfg.master.name, "country") or "",
                            "display": geo.display_label(cfg.master.name, cfg.master.label, cfg.master.flag,
                                                         state.get(cfg.master.name, "country")),
-                           "prepared": bool(state.get(cfg.master.name, "api_token")),
+                           "prepared": bool(state.get(cfg.master.name, "api_token")), "billing": _billing(cfg.master),
                            "lastBackup": _last_backup(fleet)}}
 
     def live(self) -> Dict[str, Any]:
@@ -923,6 +931,12 @@ def serve(config_path: Path, port: int = 8787, open_browser: bool = True, servic
                     fleet = app.fleet()
                     if fleet.state.get(fleet.cfg.master.name, "api_token") or fleet.cfg.master.api_url:
                         done = hs.record(fleet, hs.History(app.path))
+                        # The rent of the servers: once a day, a reminder in Telegram (in the morning, not at night).
+                        if 9 <= time.localtime().tm_hour < 22:
+                            try:
+                                fleet.billing_reminders()
+                            except Exception as exc:  # noqa: BLE001 — Telegram unreachable: tomorrow again
+                                print(f"оплата серверов: {exc}", flush=True)
                         # A server whose Reality failed twice in a row: switch its masking site by itself (at most
                         # once an hour per server), as an operation everyone sees in the log and the history.
                         # The same for WARP that stopped passing traffic: its entry point is picked again (at most

@@ -435,6 +435,7 @@
   <button role="menuitem" id="btnRole"><svg class="i"><use href="#i-net"/></svg><span>Роль и подключения<small>VPN-сервер, каскады, название</small></span></button>
   <hr>
   <button role="menuitem" id="btnDomains"><svg class="i"><use href="#i-globe"/></svg><span>Домены и адреса<small id="domainsNow"></small></span></button>
+  <button role="menuitem" id="btnMasterBilling"><svg class="i"><use href="#i-chart"/></svg><span>Оплата сервера<small id="billingNow"></small></span></button>
   <button role="menuitem" id="btnTelegram"><svg class="i"><use href="#i-bell"/></svg><span>Уведомления в Telegram<small id="telegramNow"></small></span></button>
   <button role="menuitem" id="btnDirect"><svg class="i"><use href="#i-ext"/></svg><span>Сайты напрямую, мимо VPN<small id="directNow"></small></span></button>
   <hr>
@@ -461,6 +462,7 @@
 <div class="menu hidden" id="nodeMenu" role="menu">
   <button role="menuitem" data-act="label"><span>Название и подключения</span></button>
   <button role="menuitem" data-act="access"><span>Адрес и доступ по SSH</span></button>
+  <button role="menuitem" data-act="billing"><span>Оплата сервера<small>До какого числа оплачен — напоминание заранее</small></span></button>
   <button role="menuitem" data-act="apply"><span>Перенастроить этот сервер<small>Проверить по SSH и вернуть его настройки и каскад; другие не трогаются</small></span></button>
   <button role="menuitem" data-act="rotate"><span>Сменить маскировку<small>Если подключения к серверу начали блокировать</small></span></button>
   <hr>
@@ -606,6 +608,26 @@
       <div class="spacer"></div><button type="button" class="btn" data-close>Закрыть</button><button class="btn primary" type="submit">Сохранить</button></div>
   </form>
 </div></dialog>
+
+<dialog id="dlgBilling"><form id="billingForm">
+  <div class="dlg-h"><h2 id="billingTitle">Оплата сервера</h2><p>Чтобы сервер не отключили за неоплату: за неделю до срока он появится в «Требует
+    внимания», а за 7, 3 и 1 день и в последний день придёт сообщение в Telegram (если уведомления подключены).</p></div>
+  <div class="dlg-b">
+    <input type="hidden" name="name">
+    <div class="grid2">
+      <div><label class="f" for="b_until">Оплачен до</label><input type="date" id="b_until" name="paidUntil"></div>
+      <div><label class="f" for="b_months">Одна оплата — на</label><select id="b_months" name="months">
+        <option value="1">1 месяц</option><option value="3">3 месяца</option><option value="6">6 месяцев</option><option value="12">1 год</option></select></div>
+    </div>
+    <label class="f" for="b_note">Заметка</label>
+    <input type="text" id="b_note" name="note" maxlength="60" placeholder="Например: Aeza, 5 € — с карты Тинькофф">
+    <div class="hint">Пустая дата — не напоминать. Это хранится только в настройках приложения, на серверах ничего не меняется.</div>
+    <div id="billingPaidBox" class="callout hidden"></div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" id="billingPaid">Оплачено</button><div class="spacer"></div>
+    <button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
 
 <dialog id="dlgAnnounce"><form id="announceForm">
   <div class="dlg-h"><h2>Объявление в приложениях</h2><p>Короткое сообщение всем пользователям — Happ, INCY и другие приложения

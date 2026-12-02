@@ -1097,6 +1097,51 @@ class Fleet:
             self.telegram_api("sendMessage", params)
         return f"Проверочное сообщение от @{bot} отправлено — посмотрите в Telegram"
 
+    def notify_admin(self, text: str) -> bool:
+        """A message from the app itself to the Telegram recipients of the master's bot (when it is connected and switched
+        on). False when there is nowhere to send it; a refusal of Telegram is raised."""
+        tg = self.cfg.notify.telegram
+        if not (tg.enabled and tg.chat_id and self.state.get(self.cfg.master.name, "tg_token")):
+            return False
+        for chat in tg.chat_id.split(","):
+            chat_id, _, topic = chat.partition(":")
+            params = {"chat_id": chat_id, "text": text}
+            if topic:
+                params["message_thread_id"] = topic
+            self.telegram_api("sendMessage", params)
+        return True
+
+    def billing_due(self, today: Any = None) -> List[Tuple[Any, int]]:
+        """Servers whose rent ends within a week (or has ended), soonest first: [(server, days left)]."""
+        servers = [self.cfg.master] + list(self.cfg.nodes)
+        due = [(s, s.billing.days_left(today)) for s in servers if s.billing]
+        return sorted([(s, d) for s, d in due if d <= 7], key=lambda x: x[1])
+
+    def billing_reminders(self, today: Any = None) -> List[str]:
+        """Once a day: a Telegram message about each server 7, 3 and 1 days before its rent ends, on the day, and every
+        day after it. Returns what was sent (nothing when Telegram is not connected — the page shows it anyway)."""
+        import datetime as _dt
+        from .geo import display_label
+        today = today or _dt.date.today()
+        sent = []
+        for server, days in self.billing_due(today):
+            if days not in (7, 3, 1, 0) and days > 0:
+                continue
+            if self.state.get(server.name, "billing_reminded") == today.isoformat():
+                continue
+            label = display_label(server.name, getattr(server, "label", None), getattr(server, "flag", None),
+                                  self.state.get(server.name, "country"))
+            b = server.billing
+            when = _dt.date.fromisoformat(b.paid_until).strftime("%d.%m.%Y")
+            head = (f"💳 Сегодня последний день оплаты сервера {label}" if days == 0 else
+                    f"⛔ Сервер {label} не оплачен: срок кончился {when}" if days < 0 else
+                    f"💳 Через {days} {'день' if days == 1 else 'дня' if days < 5 else 'дней'} кончается оплата сервера {label} — до {when}")
+            text = head + (f" ({b.note})" if b.note else "") + ". После оплаты отметьте в xui-fleet: ⋯ сервера → «Оплата сервера» → «Оплачено»."
+            self.state.update(server.name, billing_reminded=today.isoformat())  # first: Telegram down — not every minute
+            if self.notify_admin(text):
+                sent.append(text)
+        return sent
+
     def ensure_node_warp(self, panel: Panel, node, fresh: bool = False) -> Optional[str]:
         """Own WARP registration on the node, and its WARP entries routed into it. Returns a warning or None."""
         from . import migrate as mg

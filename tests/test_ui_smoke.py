@@ -373,3 +373,37 @@ def test_the_user_card_sets_a_monthly_traffic_reset(page_url):
         assert sent and sent[-1]["trafficReset"] == "monthly" and str(sent[-1]["trafficResetDay"]) == "15"
         browser.close()
     assert not errors, errors
+
+
+def test_server_rent_shows_on_the_card_and_in_attention_and_saves(page_url):
+    """«Оплата сервера»: a rent ending in 3 days is on the node's card and in «Требует внимания»; the dialog saves."""
+    import json
+    errors, sent = [], []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1100, "height": 800})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+
+        def save(route):
+            sent.append(json.loads(route.request.post_data or "{}"))
+            route.fulfill(json={"ok": True, "paidUntil": "2027-01-06"})
+        page.route("**/api/server/billing", save)
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.evaluate("""refresh = async () => {}; showTab('servers');
+          overview.nodes[0].billing = {paidUntil: '2026-12-06', months: 1, note: 'Aeza', days: 3}; renderServers();
+          openBilling(overview.nodes[0])""")
+        page.wait_for_selector("#dlgBilling[open]")
+        assert page.input_value("#b_until") == "2026-12-06" and "3 дня" in page.inner_text("#billingPaidBox")
+        page.click("#billingPaid")
+        page.wait_for_timeout(300)
+        assert sent[-1] == {"name": "de", "paid": True}
+        page.evaluate("openBilling(overview.master)")
+        page.fill("#b_until", "2027-03-01")
+        page.select_option("#b_months", "3")
+        page.click("#billingForm button[type=submit]")
+        page.wait_for_timeout(300)
+        assert sent[-1] == {"name": "ru", "paidUntil": "2027-03-01", "months": 3, "note": ""}
+        assert "оплачен до" in page.inner_text("article.card[data-node=de]")
+        browser.close()
+    assert not errors, errors

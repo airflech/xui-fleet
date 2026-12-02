@@ -73,6 +73,7 @@ $('nodeMenu').addEventListener('click', (e) => {
   const n = menuNode; closeMenus();
   if (b.dataset.act === 'label') openLabel(n);
   else if (b.dataset.act === 'access') openAccess(n, 'Доступ к серверу ' + (n.display || n.name));
+  else if (b.dataset.act === 'billing') openBilling(n);
   else if (b.dataset.act === 'apply') {
     const label = splitFlag(n.display || n.name)[1] || n.name;
     confirmAction('Перенастроить ' + label + '?', 'Приложение зайдёт на сервер по SSH, проверит 3x-ui, подключения и WARP и вернёт то, что разошлось с настройками; '

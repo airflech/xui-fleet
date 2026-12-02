@@ -202,6 +202,7 @@ label.f { display: block; font-size: 12.5px; font-weight: 550; color: var(--ink-
   background: var(--sunken); color: var(--ink-2); white-space: nowrap; }
 .tag.ok { background: var(--ok-soft); color: var(--ok); } .tag.bad { background: var(--bad-soft); color: var(--bad); }
 .tag.warn { background: var(--warn-soft); color: var(--warn); }
+button.tag { border: 0; font-family: inherit; cursor: pointer; } button.tag:hover { filter: brightness(1.15); }
 .spin { width: 13px; height: 13px; border: 2px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%;
   display: inline-block; animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }

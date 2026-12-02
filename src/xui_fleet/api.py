@@ -422,6 +422,25 @@ def _master_support(c: Call):
                         lambda: set_support_url(c.app.path, url), lambda log: c.app.fleet(log).set_support_url())
 
 
+@post("/api/server/billing", needs={"name": "str"})
+def _server_billing(c: Call):
+    """The rent of a server: the date it is paid until, the period, a note; «paid» moves the date one period on.
+    Only the settings file changes — nothing on the servers."""
+    from .config import set_billing
+    name, b = c.body["name"], c.body
+    server = next((s for s in [c.app.fleet().cfg.master] + list(c.app.fleet().cfg.nodes) if s.name == name), None)
+    if server is None:
+        raise ValueError(f"сервер {name} не найден")
+    if b.get("paid"):
+        if not server.billing:
+            raise ValueError("сначала укажите, до какого числа сервер оплачен")
+        new = set_billing(c.app.path, name, server.billing.extended(), server.billing.months, server.billing.note)
+        return {"ok": True, "paidUntil": new.paid_until}
+    months = int(b.get("months") or 1)
+    new = set_billing(c.app.path, name, str(b.get("paidUntil") or ""), months, str(b.get("note") or ""))
+    return {"ok": True, "paidUntil": new.paid_until if new else ""}
+
+
 @post("/api/master/announce", needs={"text": "str?"})
 def _master_announce(c: Call):
     from .config import ClientsConfig, set_announce

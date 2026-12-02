@@ -2033,3 +2033,44 @@ def test_outbound_probe_waits_for_the_panels_single_slot(monkeypatch):
         return r
     p.post = post
     assert p.test_outbound({"tag": "x"}) == {"success": True, "delay": 20}
+
+
+def test_server_rent_reminders_come_before_the_end_once_a_day(tmp_path, monkeypatch):
+    """«Оплата сервера»: kept in fleet.yaml; «Оплачено» moves it one period on (31 Jan + 1 month = 28/29 Feb); Telegram
+    hears 7, 3, 1 days before, on the day and every day after — once a day, and only from a connected, switched on bot."""
+    import datetime as dt
+    from xui_fleet import api
+    from xui_fleet.config import Billing, set_billing
+    from xui_fleet.engine import Fleet
+    from xui_fleet.ui import App
+    path = tmp_path / "fleet.yaml"
+    path.write_text("master: {name: ru, host: 9.9.9.9}\nnodes: [{name: de, host: de.example, label: Germany}]\nusers: [{name: alice}]\n",
+                    encoding="utf-8")
+    assert Billing(paid_until="2027-01-31").extended() == "2027-02-28"
+    assert Billing(paid_until="2027-11-15", months=3).extended() == "2028-02-15"
+    with pytest.raises(ValidationError):
+        Billing(paid_until="15.12.2026")
+    app = App(path)
+    api.dispatch(app, "POST", "/api/server/billing", {"name": "de", "paidUntil": "2027-01-31", "months": 1, "note": " Aeza,  5 € "})
+    b = load_config(path).nodes[0].billing
+    assert (b.paid_until, b.months, b.note) == ("2027-01-31", 1, "Aeza, 5 €")
+    assert "months" not in path.read_text(encoding="utf-8")  # defaults are not written
+    assert api.dispatch(app, "POST", "/api/server/billing", {"name": "de", "paid": True})["paidUntil"] == "2027-02-28"
+    with pytest.raises(ValueError):
+        api.dispatch(app, "POST", "/api/server/billing", {"name": "ru", "paid": True})  # no date yet: nothing to move
+    sent = []
+    fleet = Fleet(path, lambda *a: None)
+    monkeypatch.setattr(fleet, "telegram_api", lambda method, params=None, token=None: sent.append(params["text"]))
+    day = lambda d: dt.date.fromisoformat(d)
+    assert fleet.billing_reminders(day("2027-02-21")) == []  # 7 days, but Telegram is not connected
+    assert fleet.billing_due(day("2027-02-21"))[0][1] == 7  # the page shows it anyway
+    fleet.cfg.notify.telegram.enabled, fleet.cfg.notify.telegram.chat_id = True, "123456789"
+    fleet.state.update("ru", tg_token="1:x")
+    for d, want in (("2027-02-20", 0), ("2027-02-22", 0), ("2027-02-25", 1), ("2027-02-26", 0), ("2027-02-27", 1),
+                    ("2027-02-28", 1), ("2027-03-02", 1)):
+        assert len(fleet.billing_reminders(day(d))) == want, d
+    assert fleet.billing_reminders(day("2027-03-02")) == []  # once a day
+    assert "Через 3 дня" in sent[0] and "Germany" in sent[0] and "Aeza, 5 €" in sent[0] and "28.02.2027" in sent[0]
+    assert "не оплачен" in sent[-1]
+    set_billing(path, "de", "")
+    assert load_config(path).nodes[0].billing is None

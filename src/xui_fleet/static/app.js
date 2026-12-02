@@ -176,6 +176,47 @@ $('supportForm').addEventListener('submit', (e) => {
   if (url === (overview.master.supportUrl || '')) { $('dlgSupport').close(); return; }
   start('/api/master/support', { url }, e.target);
 });
+// ---------- the rent of the servers ----------
+const MONTHS_RU = (n) => (n === 12 ? 'год' : plural(n, 'месяц', 'месяца', 'месяцев'));
+function billingText(b) {  // «оплачен до 15 дек · 12 дн.», or null
+  if (!b) return null;
+  const d = new Date(b.paidUntil + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  if (b.days < 0) return { text: 'не оплачен с ' + d, cls: 'bad' };
+  if (b.days === 0) return { text: 'оплата сегодня', cls: 'bad' };
+  return { text: 'оплачен до ' + d, cls: b.days <= 7 ? 'warn' : '' };
+}
+let billingServer = null;
+function openBilling(n) {
+  closeMenus(); billingServer = n;
+  const f = $('billingForm'); resetForm(f);
+  const b = n.billing;
+  $('billingTitle').textContent = 'Оплата сервера ' + (splitFlag(n.display || n.name)[1] || n.name);
+  f.name.value = n.name; f.paidUntil.value = b ? b.paidUntil : ''; f.months.value = String(b ? b.months : 1); f.note.value = b ? b.note : '';
+  if (b && ![1, 3, 6, 12].includes(b.months)) { const o = el('option', null, MONTHS_RU(b.months)); o.value = String(b.months); f.months.appendChild(o); f.months.value = String(b.months); }
+  const box = $('billingPaidBox'); box.classList.toggle('hidden', !b);
+  if (b) box.textContent = (b.days < 0 ? 'Срок оплаты прошёл ' + plural(-b.days, 'день', 'дня', 'дней') + ' назад.' :
+    b.days === 0 ? 'Сегодня последний день оплаты.' : 'До конца оплаты ' + plural(b.days, 'день', 'дня', 'дней') + '.')
+    + ' Заплатили — нажмите «Оплачено»: дата сдвинется на ' + MONTHS_RU(b.months) + '.';
+  $('billingPaid').classList.toggle('hidden', !b);
+  $('dlgBilling').showModal();
+}
+$('btnMasterBilling').addEventListener('click', () => openBilling(overview.master));
+$('billingForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, err = f.querySelector('.formerr'); err.textContent = '';
+  try {
+    await api('/api/server/billing', { name: f.name.value, paidUntil: f.paidUntil.value, months: +f.months.value, note: f.note.value.trim() });
+    $('dlgBilling').close(); toast(f.paidUntil.value ? 'Сохранено: напомню заранее' : 'Напоминание об оплате убрано'); await refresh();
+  } catch (x) { err.textContent = x.message; }
+});
+$('billingPaid').addEventListener('click', async (e) => {
+  const f = $('billingForm'), err = f.querySelector('.formerr'), btn = e.currentTarget; err.textContent = ''; btn.disabled = true;
+  try {
+    const r = await api('/api/server/billing', { name: f.name.value, paid: true });
+    $('dlgBilling').close(); toast('Отмечено: оплачен до ' + new Date(r.paidUntil + 'T00:00:00').toLocaleDateString('ru-RU')); await refresh();
+  } catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
+});
+
 function openAnnounce() {
   closeMenus(); $('dlgDomains').close();
   resetForm($('announceForm')); $('announce_text').value = overview.master.announce || '';

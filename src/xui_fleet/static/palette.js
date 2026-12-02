@@ -64,6 +64,7 @@ function paletteItems(q) {
     ['Проверить подключения', 'трафик через каждую ссылку', click('btnCheck'), 'тест'],
     ['Домены и адреса', '', () => { showTab('servers'); click('btnDomains')(); }, 'домен резерв заблокировали'],
     ['Объявление в приложениях', '', () => { showTab('servers'); openAnnounce(); }, 'объявление сообщение всем пользователям announce баннер'],
+    ['Оплата главного сервера', '', () => { showTab('servers'); openBilling(overview.master); }, 'оплата аренда vps хостинг продление счёт'],
     ['Уведомления в Telegram', '', () => { showTab('servers'); click('btnTelegram')(); }, 'телеграм бот оповещения алерты сбой'],
     ['Сайты напрямую, мимо VPN', '', () => { showTab('servers'); click('btnDirect')(); }, 'напрямую обход steam cs2 игры исключения маршрутизация'],
     ['Роль и подключения главного сервера', '', () => { showTab('servers'); click('btnRole')(); }, 'мастер vpn каскад'],

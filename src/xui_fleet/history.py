@@ -192,6 +192,23 @@ class History:
         return {"nodes": out, "warp": warp, "master": round(100 * sum(master) / len(master), 2) if master else None,
                 "from": rows[0]["t"] if rows else None, "samples": len(rows), "every": HEALTH_EVERY}
 
+    def down_since(self, hours: int = 72) -> Dict[str, int]:
+        """What is down at the latest sample and since when (the first sample of the current failure):
+        {"node:<name>": t} — the server itself, {"ru:<name>": t} — the master does not reach it, {"master": t}."""
+        rows = _read(self.dir / "health.jsonl", time.time() - hours * 3600)
+        since: Dict[str, int] = {}
+        for r in rows:
+            down = {"node:" + k for k, v in (r.get("n") or {}).items() if v is None}
+            down |= {"ru:" + k for k in r.get("rd") or ()}
+            if r.get("m", 1) == 0:
+                down.add("master")
+            for k in list(since):
+                if k not in down:
+                    del since[k]
+            for k in down:
+                since.setdefault(k, int(r["t"]))
+        return since
+
     def traffic(self, days: int) -> Dict[str, Any]:
         """Per day (local dates): bytes of every user and of every route (via RU / direct)."""
         since = time.time() - (days + 1) * 86400
@@ -248,6 +265,12 @@ def record(fleet: Any, hist: History, now: Optional[float] = None) -> List[str]:
         # the network delay measured on the master (ping), where it has one: the panel's figure is an HTTP call
         rtts = getattr(fleet, "master_rtts", {}) or {}
         row["n"] = {k: (rtts.get(k, v) if v is not None else None) for k, v in row["n"].items()}
+        # the master is up and the node answers its panel, but the master's ping does not reach it: the way via RU
+        # is broken (the map shows how long, see down_since)
+        if rtts:
+            rd = sorted(k for k, v in row["n"].items() if v is not None and k not in rtts)
+            if rd:
+                row["rd"] = rd
         hist.add_health(row)
         done.append("health")
     if want_warp:

@@ -31,7 +31,7 @@ from .state import State
 
 
 # Shown once on the page right after it reloads itself for a new version.
-WHATS_NEW = "Telegram без VPN: «Главный сервер» → «Telegram без VPN» — у каждого пользователя в карточке своя ссылка на прокси, Telegram подключается в один тап, без Happ"
+WHATS_NEW = "схема маршрутов: обрыв — яркая красная линия с подписью пути, сервер «частично» — янтарный, медленные маршруты подсвечены, а над схемой — что сломано, сколько длится и что сделать"
 
 
 def _repair_and_tell(app: Any, log: Callable[[str], None], title: str, method: str, name: str) -> Any:
@@ -483,6 +483,9 @@ class App:
         self.job = Job()
         from . import service
         self.token = service.token()  # stable, so a bookmark keeps working across restarts
+        # legs seen down by the page's own checks (this computer → a server, RU → a server), since when: the map
+        # says how long a route has been broken; history (every 5 minutes) knows longer failures, see live()
+        self.seen_down: Dict[str, float] = {}
 
     @property
     def path(self) -> Path:
@@ -652,13 +655,42 @@ class App:
         users = getattr(fleet, "live_subs", None)
         if users is None:
             users = fleet.subscriptions()
-        return {"ready": True, "nodes": rows, "users": users, "master": master,
+        rtt = dict(rtt_future.result(), fromMaster=getattr(fleet, "master_rtts", {}) or {})
+        from .history import History
+        hist = History(self.path)
+        return {"ready": True, "downSince": self._down_since(rtt, rows, master, hist), "warp": hist.last_warp(),
+                "rtt": rtt, "nodes": rows, "users": users, "master": master,
                 "routes": real_routes(fleet.cfg.master.name, nodes, inbounds),
                 "online": activity["online"], "lastOnline": activity["lastOnline"],
-                "domains": domain_reachability(fleet.cfg.tls_for(fleet.cfg.master), users),
-                "rtt": dict(rtt_future.result(), fromMaster=getattr(fleet, "master_rtts", {}) or {}),
-                # WARP on each server, from the background check every 5 minutes (real traffic from the master)
-                "warp": __import__("xui_fleet.history", fromlist=["History"]).History(self.path).last_warp()}
+                "domains": domain_reachability(fleet.cfg.tls_for(fleet.cfg.master), users)}
+
+    def _down_since(self, rtt: Dict[str, Any], nodes: Dict[str, Any], master: Dict[str, Any], hist: Any) -> Dict[str, int]:
+        """Since when each broken leg of the map is down: {"master" | "node:<n>" | "ru:<n>" | "direct:<n>": epoch}.
+        The 5-minute history knows failures that began while the page was closed; what it has not sampled yet, and
+        this computer's own reach (measured only here), comes from what this app saw."""
+        now = time.time()
+        down = set()
+        if (master.get("xray") and master["xray"] != "running") or (not rtt.get("vpn") and rtt.get("master") is None):
+            down.add("master")
+        fm = rtt.get("fromMaster") or {}
+        for name, n in nodes.items():
+            if n.get("status") != "online":
+                down.add("node:" + name)
+                continue
+            if fm and name not in fm:
+                down.add("ru:" + name)
+            if not rtt.get("vpn") and (rtt.get("nodes") or {}).get(name) is None:
+                down.add("direct:" + name)
+        for k in list(self.seen_down):
+            if k not in down:
+                del self.seen_down[k]
+        for k in down:
+            self.seen_down.setdefault(k, now)
+        try:
+            known = hist.down_since()
+        except Exception:  # noqa: BLE001 — no history: only what was seen here
+            known = {}
+        return {k: int(min(known.get(k, self.seen_down[k]), self.seen_down[k])) for k in down}
 
     # ---- write ----------------------------------------------------------
     def setup(self, body: Dict[str, Any]) -> None:

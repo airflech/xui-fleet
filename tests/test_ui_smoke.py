@@ -450,3 +450,40 @@ def test_groups_dialog_makes_a_group_and_the_card_takes_its_limits(page_url):
         assert sent["user/edit"]["group"] == "Друзья" and sent["user/edit"]["trafficReset"] == "monthly"
         browser.close()
     assert not errors, errors
+
+
+def test_a_broken_way_to_a_server_is_loud_on_the_map_and_said_in_words(page_url):
+    """RU → server down while the server itself and the direct way work: a red solid line with a pill naming the
+    way, the server's box amber («partly»), and a line above the map saying which way, since when, what to do."""
+    errors = []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1100, "height": 800})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+        page.goto(page_url)
+        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.wait_for_function("typeof live !== 'undefined' && live && live.ready === false")  # the page's own load is done
+        page.evaluate("""() => {
+          const now = Math.floor(Date.now() / 1000);
+          liveAt = Date.now();  // no background refresh over the test's data
+          live = { ready: true, nodes: { de: { status: 'online', latency: 40, cpu: 3 } }, users: {}, online: [], lastOnline: {},
+                   master: { xray: 'running', cpu: 5, mem: 30 }, warp: {},
+                   routes: { master: { vpn: false, warp: false }, nodes: { de: { cascade: true, direct: true, warp: false } } },
+                   rtt: { master: 7, nodes: { de: 230 }, fromMaster: { other: 5 }, vpn: false },
+                   downSince: { 'ru:de': now - 25 * 60 } };
+          renderMap();
+        }""")
+        alert = page.inner_text("#routeMap .rm-alert")
+        assert "нет связи" in alert and "25 мин" in alert and "Перенастроить" in alert and "напрямую работает" in alert
+        assert page.locator("#routeMap .rm-box.part").count() == 1
+        assert page.locator("#routeMap .rm-line.down").count() == 1
+        pills = page.locator("#routeMap .rm-pill.down text").all_text_contents()
+        assert any(t.startswith("✕ через") for t in pills)
+        # the direct way is slow (230 ms): amber, not «working» green
+        assert page.locator("#routeMap .rm-pill.slow").count() == 1
+        assert "✕ 25 мин" in page.text_content("#routeMap .rm-box.part")
+        page.set_viewport_size({"width": 390, "height": 800})  # the phone map says the same
+        page.wait_for_function("document.querySelector('#routeMap svg').viewBox.baseVal.width === 360")
+        assert "25 мин" in page.text_content("#routeMap svg") and page.locator("#routeMap .rm-alert").count() == 1
+        browser.close()
+    assert not errors, errors

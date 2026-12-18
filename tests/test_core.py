@@ -1334,6 +1334,58 @@ def test_health_counts_a_node_with_xray_down_as_a_down_route():
     assert row["n"] == {"uk": 20, "de": None, "fr": None} and row["m"] == 1
 
 
+def test_the_map_knows_since_when_a_route_is_broken(tmp_path, monkeypatch):
+    """The 5-minute history says since when a server, the way to it via RU, or the master is down — the current
+    failure only: a server that came back and fell again counts from its last fall."""
+    import time as _t
+    from xui_fleet import history as hs, service
+    monkeypatch.setattr(service, "APP_DIR", tmp_path)
+    h = hs.History(tmp_path / "fleet.yaml")
+    now = int(_t.time())
+    rows = [{"t": now - 1500, "n": {"fi": 20, "de": None}, "m": 1},
+            {"t": now - 1200, "n": {"fi": 21, "de": 30}, "m": 1, "rd": ["fi"]},
+            {"t": now - 900, "n": {"fi": 22, "de": None}, "m": 1, "rd": ["fi"]},
+            {"t": now - 600, "n": {"fi": 20, "de": None}, "m": 0, "rd": ["fi"]}]
+    for r in rows:
+        h.add_health(r)
+    assert h.down_since() == {"ru:fi": now - 1200, "node:de": now - 900, "master": now - 600}
+
+    # what is down now, since when: from history where it knows; else since this app first saw it
+    from xui_fleet.ui import App
+    (tmp_path / "fleet.yaml").write_text("version: 1\nmaster: {name: ru, host: 192.0.2.10}\nnodes: [{name: fi, host: 192.0.2.20}, {name: de, host: 192.0.2.30}]\n", encoding="utf-8")
+    app = App(tmp_path / "fleet.yaml")
+    rtt = {"master": 7, "nodes": {"fi": 19, "de": None}, "fromMaster": {"de": 40}, "vpn": False}
+    nodes = {"fi": {"status": "online"}, "de": {"status": "online"}}
+    got = app._down_since(rtt, nodes, {"xray": "running"}, h)
+    assert got["ru:fi"] == now - 1200 and abs(got["direct:de"] - now) <= 2 and set(got) == {"ru:fi", "direct:de"}
+    # it works again: forgotten, and a new failure starts its own count
+    rtt["fromMaster"]["fi"] = 25
+    assert "ru:fi" not in app._down_since(rtt, nodes, {"xray": "running"}, hs.History(tmp_path / "other.yaml"))
+    # a VPN on this computer fakes the figures: no word about «this computer → server»
+    assert "direct:de" not in app._down_since(dict(rtt, vpn=True), nodes, {"xray": "running"}, h)
+
+
+def test_the_health_sample_marks_servers_the_master_does_not_reach(tmp_path, monkeypatch):
+    from xui_fleet import history as hs, service
+    monkeypatch.setattr(service, "APP_DIR", tmp_path)
+
+    class F:
+        master_status = {"xray": {"state": "running"}}
+        master_rtts = {"fi": 18}
+
+        def status(self):
+            return [{"name": "fi", "status": "online", "latencyMs": 90}, {"name": "de", "status": "online", "latencyMs": 80},
+                    {"name": "fr", "status": "offline"}], []
+
+        def probe_warp(self):
+            return {}
+    h = hs.History(tmp_path / "fleet.yaml")
+    h.add_traffic({"t": int(__import__("time").time())})  # the traffic sample is not due: only health here
+    hs.record(F(), h)
+    row = hs._read(h.dir / "health.jsonl", 0)[-1]
+    assert row["n"] == {"fi": 18, "de": 80, "fr": None} and row["rd"] == ["de"]
+
+
 def test_history_file_is_pruned_about_once_a_day_not_on_every_sample(tmp_path):
     from xui_fleet import history as hs
     path, day, now = tmp_path / "health.jsonl", 86400, 2_000_000_000

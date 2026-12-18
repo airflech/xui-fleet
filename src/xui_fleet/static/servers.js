@@ -130,6 +130,7 @@ function renderMap() {
   const mi = ready ? live.master : null;
   const masterOk = mi ? mi.xray === 'running' : null;
   const online = ready ? (live.online || []).filter((n) => n in (live.users || {})).length : null;
+  mapAlerts(box, nodes, routeLegs(nodes, masterOk), ready);
   if (box.clientWidth && box.clientWidth < 560) return renderMapNarrow(box, m, nodes, ready, mi, masterOk, online);
   // a direct route (users → server, past RU) runs under the master box: rows a bit taller, room below
   const anyDirect = nodes.some((n) => n.direct);
@@ -142,9 +143,10 @@ function renderMap() {
   const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'rm', role: 'img' });
   svg.appendChild(svgEl('title', null, 'Маршруты: пользователи → главный сервер → зарубежные серверы'));
   const state = (ok) => (ok == null ? 'idle' : ok ? 'live' : 'down');
-  const pill = (x, y, text, st, tip) => {
+  const pill = (x, y, text, st, tip, end) => {
     const g = svgEl('g', { class: 'rm-pill ' + st });
     const w = 14 + text.length * 7.2;
+    if (end) x -= w / 2;  // x is the pill's right edge: it ends just before the box it leads to
     g.appendChild(svgEl('rect', { x: x - w / 2, y: y - 11, width: w, height: 22, rx: 11 }));
     g.appendChild(svgEl('text', { x, y: y + 4, 'text-anchor': 'middle' }, text));
     if (tip) g.appendChild(svgEl('title', null, tip));
@@ -168,7 +170,8 @@ function renderMap() {
     svg.appendChild(svgEl('path', { d: `M ${ux + 34} ${cy} L ${MX} ${cy}`, class: 'rm-line ' + inCls }));
     if (!carries && inSt !== 'down') pill((ux + 34 + MX) / 2, cy, 'подписка', 'sub', 'Через главный сервер трафик не идёт: пользователи берут с него только подписку'
       + (toRu != null ? ' (' + toRu + ' мс от этого компьютера)' : ''));
-    else if (toRu != null || inSt === 'down') pill((ux + 34 + MX) / 2, cy, toRu != null ? toRu + ' мс' : 'нет связи', inSt, 'От этого компьютера до главного сервера');
+    else if (toRu != null || inSt === 'down') pill((ux + 34 + MX) / 2, cy, inSt === 'down' ? (toRu != null ? 'Xray ✕' : 'нет связи') : toRu + ' мс',
+      inSt + (inSt !== 'down' && toRu >= SLOW_MS ? ' slow' : ''), 'От этого компьютера до главного сервера' + downTip('master'));
   } else {
     // two short lines: the column under the users is narrow
     const note = svgEl('text', { x: ux, y: cy + 80, class: 'rm-cap' + (inSt === 'down' ? ' bad' : ''), 'text-anchor': 'middle' });
@@ -188,7 +191,7 @@ function renderMap() {
     const y = ny(i), above = !bus && y < cy - 1;
     if (!n.direct) return { ru: y, direct: null, above };
     if (!n.cascade) return { ru: null, direct: y, above };  // no route via RU: the direct line takes the middle
-    return above ? { ru: y + 13, direct: y - 17, above } : { ru: y - 13, direct: y + 17, above };
+    return above ? { ru: y + 18, direct: y - 20, above } : { ru: y - 18, direct: y + 20, above };
   });
   const pills = [];
   // The direct line passes the master box on a flat lane with clear air (26 px), then turns to its server:
@@ -202,8 +205,10 @@ function renderMap() {
   };
   const directMs = (n) => (ready && live.rtt && live.rtt.nodes ? live.rtt.nodes[n.name] : null);
   const directPill = (n, y, st) => {
-    const d = directMs(n);
-    if (d != null || st === 'down') pills.push([NX - 44, y, d != null ? d + ' мс' : 'нет связи', 'direct ' + st, 'Напрямую с этого компьютера до ' + n.name + ', без ' + hub()]);
+    // a broken one names its way: two red pills by one server must not be mistaken for each other
+    const d = directMs(n), down = st === 'down';
+    if (d != null || down) pills.push([NX - 4, y, down ? '✕ напрямую' : d + ' мс', 'direct ' + st + (!down && d >= SLOW_MS ? ' slow' : ''),
+      'Напрямую с этого компьютера до ' + n.name + ', без ' + hub() + (down ? downTip('direct:' + n.name) : d >= SLOW_MS ? ' — медленно' : ''), true]);
   };
   if (bus) {
     const ys = nodes.map((n, i) => (n.direct ? ends[i].direct : null)).filter((v) => v != null);
@@ -240,7 +245,9 @@ function renderMap() {
     const k = fan.indexOf(n), sy = k < 0 ? cy : cy + (k - (fan.length - 1) / 2) * step;
     const y = ends[i].ru, x0 = MX + MW, x1 = NX;
     svg.appendChild(svgEl('path', { d: `M ${x0} ${sy} C ${x0 + 70} ${sy}, ${x1 - 120} ${y}, ${x1} ${y}`, class: 'rm-line ' + st }));
-    if (n.cascade) pills.push([x1 - 44, y, info ? (st !== 'down' ? ruToNode(n, info) + ' мс' : 'нет связи') : '…', st, 'От главного сервера до ' + n.name]);
+    const rms = info && st !== 'down' ? ruToNode(n, info) : null, slow = rms != null && rms >= SLOW_MS;
+    pills.push([x1 - 4, y, info ? (st !== 'down' ? rms + ' мс' : '✕ через ' + hub()) : '…', st + (slow ? ' slow' : ''),
+      'От главного сервера до ' + n.name + (st === 'down' ? downTip(info && info.status !== 'online' ? 'node:' + n.name : 'ru:' + n.name) : slow ? ' — медленно' : ''), true]);
   });
   for (const p of pills) pill(...p);
   // node → exits: straight to the internet from the node's own address, or through Cloudflare WARP.
@@ -342,22 +349,31 @@ function renderMap() {
     if (direct != null && n.direct) bits.push(direct + ' напрямую');
     // the whole route's delay: to RU + RU → here (+ WARP when the entry goes through it)
     const r = routeDelay(n, info);
-    // totals of both ways in: via RU and straight (WARP's share is on its own line to the cloud)
-    // a way that is down is said so, never added up from a leg that does not answer
-    const l = legs.nodes[n.name];
-    const ruV = !n.cascade ? null : l.ru === 'down' || legs.master === 'down' ? '✕' : r.via;
-    const dV = !n.direct ? null : l.direct === 'down' ? '✕' : r.direct;
-    const shown = [ruV, dV].filter((v) => v != null);
+    // totals of both ways in: via RU and straight (WARP's share is on its own line to the cloud); a way that is down
+    // is said so (with how long), never added up from a leg that does not answer; a slow one is amber
+    const l = legs.nodes[n.name], H = hub();
+    const ruDown = n.cascade && (l.ru === 'down' || legs.master === 'down'), dDown = n.direct && l.direct === 'down';
+    const ways = (n.cascade ? 1 : 0) + (n.direct ? 1 : 0), broken = (ruDown ? 1 : 0) + (dDown ? 1 : 0);
+    if (ok && broken) g.setAttribute('class', 'rm-box ' + (broken === ways ? 'down' : 'part'));
+    const downSeg = (key) => { const d = durText(downFor(key)); return { t: '✕' + (d ? ' ' + d : ''), c: 'bad' }; };
+    const msSeg = (v, unit) => ({ t: v + (unit ? ' мс' : ''), c: v >= SLOW_MS ? 'slow' : null });
+    const ruS = (unit) => (!n.cascade ? null : ruDown ? downSeg(legs.master === 'down' ? 'master' : 'ru:' + n.name) : r.via != null ? msSeg(r.via, unit) : null);
+    const dS = !n.direct ? null : dDown ? downSeg('direct:' + n.name) : r.direct != null ? msSeg(r.direct, true) : null;
+    let forms;
+    if (ok === false) forms = [[{ t: 'не в сети' + (durText(downFor('node:' + n.name)) ? ' · ' + durText(downFor('node:' + n.name)) : ''), c: 'bad' }]];
+    else if (ruS(true) && dS) forms = [['через ' + H + ' ', ruS(true), ' · напрямую ', dS], ['через ' + H + ' ', ruS(false), ' · напрямую ', dS],
+      [H + ' ', ruS(false), ' · напрямую ', dS], [H + ' ', ruS(false), ' · прямо ', dS], ['каскад ', ruS(false), ' · прямо ', dS]];
+    else if (ruS(true)) forms = [['через ' + H + ' ', ruS(true)], ['каскад ', ruS(true)]];
+    else if (dS) forms = [['напрямую ', dS], ['прямо ', dS]];
+    else forms = [];
     // the longest wording that fits the box (monospace: ~6.9 px a character at this size)
-    const fits = (t) => t.length * 6.9 <= NW - 30, H = hub();
-    const unit = (v) => (v === '✕' ? '✕' : v + ' мс');
-    const forms = shown.length === 2
-      ? ['через ' + H + ' ' + unit(ruV) + ' · напрямую ' + unit(dV), 'через ' + H + ' ' + ruV + ' · напрямую ' + unit(dV),
-         H + ' ' + ruV + ' · напрямую ' + unit(dV), H + ' ' + ruV + ' · прямо ' + unit(dV), 'каскад ' + ruV + ' · прямо ' + unit(dV)]
-      : ruV != null ? ['через ' + H + ' ' + unit(ruV), 'каскад ' + unit(ruV)] : dV != null ? ['напрямую ' + unit(dV), 'прямо ' + unit(dV)] : [];
+    const len = (f) => f.reduce((a, x) => a + (typeof x === 'string' ? x : x.t).length, 0);
+    const fits = (f) => len(f) * 6.9 <= NW - 30;
     const plain = bits.join(' · ');
-    const total = forms.find(fits) || forms[forms.length - 1] || (fits(plain) ? plain : n.name);
-    g.appendChild(svgEl('text', { x: NX + 16, y: y + 16, class: 'rm-s' + (shown.length ? ' total' : '') }, total));
+    const pick = forms.find(fits) || forms[forms.length - 1] || [fits([plain]) ? plain : n.name];
+    const tl = svgEl('text', { x: NX + 16, y: y + 16, class: 'rm-s' + (forms.length ? ' total' : '') });
+    for (const x of pick) tl.appendChild(typeof x === 'string' ? svgEl('tspan', null, x) : svgEl('tspan', x.c ? { class: x.c } : null, x.t));
+    g.appendChild(tl);
     const hh = histHealth && histHealth.nodes[n.name];
     if (hh) g.appendChild(sparkline(hh.points, NX + NW - 96, y - 24, 82, 16));
     g.appendChild(svgEl('title', null, (text || n.name) + ' · ' + bits.join(' · ') + ' · ' + n.host + (n.cascade ? '' : ' · без каскада через ' + H)
@@ -396,7 +412,7 @@ function renderMap() {
   box.appendChild(svg);
   mapWidth = box.clientWidth;
   const legend = el('div', 'rm-legend');
-  for (const [cls, txt] of [['live', 'маршрут работает'], ['down', 'нет связи'], ['idle', 'нет данных']]
+  for (const [cls, txt] of [['live', 'маршрут работает'], ['slow', 'медленно, от ' + SLOW_MS + ' мс'], ['down', 'нет связи'], ['idle', 'нет данных']]
     .concat(nodes.some((n) => n.direct) ? [['direct', 'напрямую, без ' + hub()]] : [])
     .concat(nodes.some((n) => n.warp) ? [['warp', 'выход через WARP']] : [])) {
     const s = el('span'); s.appendChild(el('i', cls)); s.appendChild(document.createTextNode(txt)); legend.appendChild(s);
@@ -430,12 +446,18 @@ function renderMapNarrow(box, m, nodes, ready, mi, masterOk, online) {
   mg.appendChild(svgEl('text', { x: 30, y: 97, class: 'rm-s' }, (mi && mi.cpu != null ? `cpu ${mi.cpu}% · mem ${mi.mem ?? 0}%` : (m.domain || m.host)) + role));
   mg.addEventListener('click', () => focusCard('__master'));
   svg.appendChild(mg);
+  // the lines share one trunk: broken ones first, working ones over them — the trunk is red only below the last
+  // server that still works
+  const lines = svgEl('g');
+  svg.appendChild(lines);
+  const rank = { down: 0, off: 1, idle: 2, live: 3 }, drawn = [];
   nodes.forEach((n, i) => {
     const info = ready && live.nodes ? live.nodes[n.name] : null;
     const ok = info ? info.status === 'online' : null, l = legs.nodes[n.name], st = n.cascade ? l.ru : 'off';
     const y = top + i * rowH + rowH / 2;
-    svg.appendChild(svgEl('path', { d: `M 40 108 L 40 ${y - 14} Q 40 ${y} 54 ${y} L 64 ${y}`, class: 'rm-line ' + st }));
-    const g = svgEl('g', { class: 'rm-box ' + state(ok), tabindex: 0 });
+    drawn.push([rank[st] ?? 2, svgEl('path', { d: `M 40 108 L 40 ${y - 14} Q 40 ${y} 54 ${y} L 64 ${y}`, class: 'rm-line ' + st })]);
+    const broken = (n.cascade && (l.ru === 'down' || inSt === 'down') ? 1 : 0) + (n.direct && l.direct === 'down' ? 1 : 0);
+    const g = svgEl('g', { class: 'rm-box ' + (ok && broken ? (broken === (n.cascade ? 1 : 0) + (n.direct ? 1 : 0) ? 'down' : 'part') : state(ok)), tabindex: 0 });
     g.appendChild(svgEl('rect', { x: 64, y: y - 24, width: W - 78, height: 48, rx: 10 }));
     const [fl, text] = splitFlag(n.display || n.label || n.name);
     g.appendChild(title2(78, y - 3, fl, text || n.name));
@@ -444,14 +466,17 @@ function renderMapNarrow(box, m, nodes, ready, mi, masterOk, online) {
       n.direct ? (l.direct === 'down' ? 'напрямую: нет связи' : rn.direct != null ? 'напрямую ' + rn.direct + ' мс' : 'напрямую …') : n.name));
     if (n.cascade) {
       const r = routeDelay(n, info);
-      const t = info ? (ok && l.ru !== 'down' && inSt !== 'down' ? (r.via != null ? 'итого ' + r.via + ' мс' : ruToNode(n, info) + ' мс') : 'через ' + hub() + ': нет связи') : '…';
-      g.appendChild(svgEl('text', { x: W - 26, y: y - 1, class: 'rm-lat ' + (t.includes('нет связи') ? 'down' : st), 'text-anchor': 'end' }, t));
+      const dd = durText(downFor(!ok ? 'node:' + n.name : inSt === 'down' ? 'master' : 'ru:' + n.name));
+      const t = !info ? '…' : !ok ? 'не в сети ✕' + (dd ? ' ' + dd : '')
+        : l.ru !== 'down' && inSt !== 'down' ? (r.via != null ? 'итого ' + r.via + ' мс' : ruToNode(n, info) + ' мс') : 'через ' + hub() + ' ✕' + (dd ? ' ' + dd : '');
+      g.appendChild(svgEl('text', { x: W - 26, y: y - 1, class: 'rm-lat ' + (t.includes('✕') ? 'down' : r.via >= SLOW_MS ? 'slow' : st), 'text-anchor': 'end' }, t));
     }
     if (n.warp) g.appendChild(svgEl('text', { x: W - 26, y: y + 15, class: 'rm-s warp' + (l.warp === 'down' ? ' down' : ''), 'text-anchor': 'end' },
       l.warp === 'down' ? 'WARP: нет связи' : n.warpMs != null ? 'WARP +' + n.warpMs + ' мс' : '+ WARP'));
     g.addEventListener('click', () => openRoute(n.name));
     svg.appendChild(g);
   });
+  drawn.sort((x, y) => x[0] - y[0]).forEach(([, p]) => lines.appendChild(p));
   box.appendChild(svg);
   if (nodes.some((n) => n.warp)) {
     const legend = el('div', 'rm-legend');
@@ -521,6 +546,80 @@ function routeLegs(nodes, masterOk) {
   }
   return out;
 }
+// A route this slow (round trip) is marked amber: calls and video start to suffer.
+const SLOW_MS = 200;
+// How long a leg has been down, seconds (live.downSince: the 5-minute history and what the app itself saw), or null.
+function downFor(key) {
+  const t = live && live.downSince ? live.downSince[key] : null;
+  return t ? Math.max(0, Date.now() / 1000 - t) : null;
+}
+function durText(sec) {
+  if (sec == null || sec < 60) return '';
+  if (sec < 3600) return Math.round(sec / 60) + ' мин';
+  if (sec < 48 * 3600) return Math.round(sec / 3600) + ' ч';
+  return Math.round(sec / 86400) + ' дн';
+}
+function downTip(key) {
+  const s = downFor(key);
+  if (s == null) return ' — нет связи';
+  const at = new Date(Date.now() - s * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return ' — нет связи' + (s >= 60 ? ' ' + durText(s) + ', с ' + at : ', только что');
+}
+// Above the map: what is broken or slow, in words — which way, since when, whom it touches, and what to do.
+// A server that is down altogether is in «Требует внимания» under the map; here — the ways to it.
+function mapAlerts(box, nodes, legs, ready) {
+  if (!ready || !live.nodes) return;
+  const items = [];
+  const label = (n) => splitFlag(n.display || n.label || n.name)[1] || n.name;
+  const dur = (k) => { const s = downFor(k); return s == null ? '' : s < 60 ? 'только что' : durText(s); };
+  const usersOn = (n) => (userStats ? Object.values(userStats).filter((u) => (u.servers || []).includes(n.name)).length : 0);
+  const check = ['Проверить подключения', () => start('/api/check')];
+  const redo = (n) => ['Перенастроить', () => confirmAction('Перенастроить ' + label(n) + '?', 'Приложение зайдёт на сервер по SSH, проверит 3x-ui, подключения и WARP и вернёт то, что разошлось с настройками; '
+    + 'затем обновит каскад с главного сервера. Остальные серверы не трогаются. Подключения к этому серверу могут прерваться на несколько секунд.',
+    () => start('/api/apply', { name: n.name }), 'Перенастроить')];
+  const xrayStopped = live.master && live.master.xray && live.master.xray !== 'running';  // said under the map
+  if (legs.master === 'down' && !xrayStopped) {
+    items.push({ bad: true, text: 'Главный сервер не отвечает этому компьютеру', key: 'master',
+      hint: 'подписка и все подключения через ' + hub() + ' могут не работать', acts: [check] });
+  }
+  for (const n of nodes) {
+    const info = live.nodes[n.name];
+    if (!info || info.status !== 'online') continue;
+    const l = legs.nodes[n.name], u = usersOn(n), who = u ? plural(u, 'пользователь', 'пользователя', 'пользователей') + ' с этим сервером' : '';
+    if (n.cascade && l.ru === 'down' && legs.master !== 'down') {
+      items.push({ bad: true, text: label(n) + ': через ' + hub() + ' нет связи', key: 'ru:' + n.name,
+        hint: [n.direct && l.direct !== 'down' ? 'напрямую работает' : '', who].filter(Boolean).join(' · '), acts: [redo(n), check] });
+    }
+    if (n.direct && l.direct === 'down') {
+      items.push({ bad: true, text: label(n) + ': напрямую с этого компьютера нет связи', key: 'direct:' + n.name,
+        hint: (n.cascade && l.ru !== 'down' ? 'через ' + hub() + ' работает; ' : '') + 'так же может быть у пользователей с тем же провайдером', acts: [check] });
+    }
+    const r = routeDelay(n, info);
+    if (n.cascade && l.ru !== 'down' && legs.master !== 'down' && r.via != null && r.via >= SLOW_MS) {
+      items.push({ bad: false, text: label(n) + ': через ' + hub() + ' ' + r.via + ' мс — медленно',
+        hint: n.direct && l.direct !== 'down' && r.direct != null ? 'напрямую ' + r.direct + ' мс' : 'звонки и видео могут подтормаживать' });
+    }
+  }
+  if (!items.length) return;
+  const wrap = el('div', 'rm-alerts');
+  for (const it of items) {
+    const row = el('div', 'rm-alert' + (it.bad ? '' : ' warn'));
+    row.appendChild(el('span', 'ic', it.bad ? '✕' : '!'));
+    const t = el('span', 'txt');
+    t.appendChild(document.createTextNode(it.text));
+    const d = it.key ? dur(it.key) : '';
+    if (d) { t.appendChild(document.createTextNode(' · ')); t.appendChild(el('span', 'dur', d)); }
+    if (it.hint) { t.appendChild(document.createTextNode(' — ')); t.appendChild(el('span', 'muted', it.hint)); }
+    row.appendChild(t);
+    if (it.acts) {
+      const acts = el('span', 'acts');
+      for (const [txt, fn] of it.acts) { const b = el('button', 'btn sm ghost', txt); b.type = 'button'; b.addEventListener('click', fn); acts.appendChild(b); }
+      row.appendChild(acts);
+    }
+    wrap.appendChild(row);
+  }
+  box.appendChild(wrap);
+}
 // One route's delay, ms: this computer → RU, RU → the server, their sum, the sum with WARP, and straight there.
 function routeDelay(n, info) {
   const rtt = live && live.ready && live.rtt;
@@ -561,10 +660,10 @@ function renderRouteDelays(box, nodes, ready) {
     const direct = l.direct === 'down' ? null : rtt.nodes ? rtt.nodes[n.name] : null, toRu = rtt.master, ruNode = viaDown ? null : lat(n);
     const via = toRu != null && ruNode != null ? toRu + ruNode : null;
     // totals first: what a user actually gets on each kind of connection; a way that is down says so in red
-    if (n.direct) chip('итого напрямую', l.direct === 'down' ? 'нет связи' : ms(direct), l.direct === 'down' ? 'bad' : 'total',
+    if (n.direct) chip('итого напрямую', l.direct === 'down' ? 'нет связи' : ms(direct), l.direct === 'down' ? 'bad' : direct != null && direct >= SLOW_MS ? 'warn' : 'total',
       'Этот компьютер → ' + (text || n.name));
     if (n.cascade) chip('итого через ' + hub(), viaDown ? 'нет связи' : via == null ? '—' : toRu + ' + ' + ruNode + ' = ' + via + ' мс',
-      viaDown ? 'bad' : 'total', legs.master === 'down' ? 'Главный сервер не отвечает' : l.ru === 'down' ? 'Главный сервер не достаёт до ' + (text || n.name)
+      viaDown ? 'bad' : via != null && via >= SLOW_MS ? 'warn' : 'total', legs.master === 'down' ? 'Главный сервер не отвечает' : l.ru === 'down' ? 'Главный сервер не достаёт до ' + (text || n.name)
         : 'Этот компьютер → ' + hub() + ' (' + ms(toRu) + ') + ' + hub() + ' → ' + (text || n.name) + ' (' + ms(ruNode) + ')');
     if (n.warp && l.warp === 'down') chip('WARP', 'не работает', 'bad', 'Последняя проверка трафиком через WARP (раз в 5 минут) не прошла');
     else if (n.cascade && n.warp && via != null && n.warpMs != null)

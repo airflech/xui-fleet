@@ -8,24 +8,28 @@
    «chore(main): release X.Y.Z» с новой версией и CHANGELOG.
 3. Перед его слиянием — живая проверка на своих серверах:
    `cargo run --release -p xui-fleet-core --example live_check`. Сливать только при «ИТОГ: всё работает».
-4. После слияния создаётся тег и GitHub Release, а `release.yml` собирает установщик и командную строку для Windows,
-   прикладывает к релизу `latest.json`, SBOM, PDF документации и подтверждение происхождения сборки.
+4. После слияния создаётся тег и GitHub Release, а `release.yml` собирает установщики и командную строку для Windows и
+   macOS, прикладывает к релизу `latest.json`, SBOM, PDF документации и подтверждение происхождения сборки.
 
 Пока файлы не готовы, релиз помечен как pre-release, и приложение предлагает предыдущий. Когда в `latest.json` есть
-Windows, задача Publish снимает пометку.
+Windows, задача Publish снимает пометку. Publish ждёт, пока закончатся обе сборки, но неудача macOS выпуск для Windows не
+отменяет.
 
-## Linux и macOS
+## macOS
 
-Пока не проверяются и не выпускаются. Установщик можно добавить к готовому релизу:
+Приложение подписано локально (`signingIdentity: "-"`), без аккаунта Apple: при первом запуске macOS попросит разрешения.
+Машину с macOS GitHub может выделить не сразу или не выделить вовсе. Тогда добавьте её к готовому релизу:
 
 ```bash
-gh workflow run release.yml -f tag=v0.20.0 -f platform=linux
+gh workflow run release.yml -f tag=v0.20.0 -f platform=macos
 ```
 
-Для macOS — `platform=macos`; машину с macOS GitHub может не выделить, тогда запустите ещё раз.
+В pull request-ах macOS не проверяется — только после слияния в `main` (задача Installer).
 
-Чтобы вернуть систему насовсем, добавьте её в `ci.yml` (test и bundle), а в `release.yml` — в сборку нового релиза
-(Plan) и в список Publish.
+## Linux
+
+Пока не проверяется и не выпускается. Добавить к готовому релизу — та же команда с `platform=linux`. Чтобы вернуть
+насовсем, добавьте Linux в `ci.yml` (test и bundle) и в `all` в `release.yml` (Plan).
 
 ## Настройка репозитория (один раз)
 

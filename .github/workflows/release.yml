@@ -12,8 +12,8 @@ on:
       platform:
         description: Which installer to build
         type: choice
-        options: [windows, linux, macos]
-        default: windows
+        options: [all, windows, macos, linux]
+        default: all
 
 permissions:
   contents: read
@@ -70,8 +70,8 @@ jobs:
             git push
           fi
 
-  # Which tag and platform to build. A fresh release is for Windows only; the installers for Linux and macOS are added to a
-  # release by hand, see docs/RELEASING.md.
+  # Which tag and platforms to build. "all" is Windows and macOS; the installer for Linux is added to a release by hand, see
+  # docs/RELEASING.md.
   plan:
     name: Plan
     needs: release-please
@@ -84,7 +84,7 @@ jobs:
       - id: plan
         env:
           TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
-          PLATFORM: ${{ inputs.platform || 'windows' }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
         run: |
           all='[
             {"key":"macos","name":"macOS (universal)","os":"macos-latest","args":"--target universal-apple-darwin","targets":"aarch64-apple-darwin,x86_64-apple-darwin"},
@@ -92,7 +92,7 @@ jobs:
             {"key":"linux","name":"Linux","os":"ubuntu-22.04","args":"","targets":""}
           ]'
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select(.key == $p)]}' <<< "$all")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select(.key == $p or ($p == "all" and .key != "linux"))]}' <<< "$all")" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.name }}
@@ -106,6 +106,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -181,11 +182,12 @@ jobs:
         with:
           subject-path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), ',') }},dist/*
 
-  # Held releases become the latest once Windows can update to them.
+  # Held releases become the latest once Windows can update to them. A failed macOS build does not hold Windows back: the run
+  # is red, and macOS is added by running this workflow again.
   publish:
     name: Publish
     needs: [plan, build]
-    if: always() && needs.build.result == 'success'
+    if: "!cancelled() && needs.plan.result == 'success'"
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -12,6 +12,7 @@
 //! Counters are cumulative (as 3x-ui keeps them); per-day amounts are the differences between samples, and a counter that
 //! went down (reset in the panel) counts from zero.
 use crate::{
+    engine::WarpProbe,
     profiles::app_dir,
     pyjson,
     util::{local, now, now_i, Loose},
@@ -241,6 +242,13 @@ impl History {
         read(&self.file(kind), now() - 2.0 * DAY)
             .last()
             .map_or(0.0, |r| r.f("t"))
+    }
+
+    pub fn add_warp(&self, probe: &WarpProbe) -> Result<()> {
+        self.add(
+            "warp",
+            &json!({"t": now_i(), "w": probe.nodes, "wa": probe.added, "r": probe.reality}),
+        )
     }
 
     /// The latest WARP check if it is recent. Checks live in warp.jsonl; older versions wrote them into health rows.

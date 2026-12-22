@@ -203,6 +203,10 @@ impl World {
                 return ok;
             }
             "/xray/warp/data" => return Ok(json!("")),
+            "/xray/outbound-subs/parse" => {
+                let link = |i: &Value| json!({"protocol": i["protocol"], "settings": {"address": "127.0.0.1", "port": i["port"]}});
+                return Ok(json!(self.inbounds.iter().map(link).collect::<Vec<_>>()));
+            }
             "/xray/warp/reg" => return Ok(warp_account("ru")),
             "/xray/testOutbound" => {
                 let o: Value = serde_json::from_str(form["outbound"].as_str().unwrap()).unwrap();

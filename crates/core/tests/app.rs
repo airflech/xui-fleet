@@ -1,8 +1,8 @@
 //! The application the way the page uses it, on a network that lives in memory (tests/common).
 mod common;
 
-use common::{net, Net, FLEET, REMOTE};
-use serde_json::{json, Value};
+use common::{net, Net, FLEET};
+use serde_json::json;
 use xui_fleet_core::util::Loose;
 
 fn ready() -> Net {
@@ -423,6 +423,7 @@ fn an_unknown_address_and_a_bad_field_are_refused() {
 #[test]
 #[cfg(not(target_os = "macos"))]
 fn two_computers_share_one_network() {
+    use common::REMOTE;
     let clean = || {
         let shell = if cfg!(windows) {
             r"C:\Program Files\Git\bin\bash.exe"
@@ -466,7 +467,7 @@ fn two_computers_share_one_network() {
         .yaml()
         .arr("nodes")
         .iter()
-        .map(|x: &Value| x.s("name"))
+        .map(|x: &serde_json::Value| x.s("name"))
         .collect();
     assert_eq!(names, ["de", "nl"], "правки обоих компьютеров сошлись");
     assert_eq!(n.yaml()["nodes"][0]["label"], "Берлин");

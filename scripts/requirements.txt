@@ -1,0 +1,6 @@
+# Only for working on the project: the documentation, its PDF and screenshots, the tests of the page.
+mkdocs-material>=9.5,<10
+mkdocs-print-site-plugin>=2.6,<3
+playwright>=1.45
+pytest>=8
+PyYAML>=6

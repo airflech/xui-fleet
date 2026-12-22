@@ -1,0 +1,26 @@
+[package]
+name = "xui-fleet-cli"
+description = "xui-fleet: командная строка"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "xui-fleet"
+path = "src/main.rs"
+
+[dependencies]
+xui-fleet-core.workspace = true
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+rpassword = "7"
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

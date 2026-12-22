@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The page talks to the program through one command of its own; nothing of the system is open to it.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

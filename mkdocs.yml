@@ -91,6 +91,7 @@ nav:
       - Файл fleet.yaml и консоль: admin/cli.md
   - Для разработчиков:
       - Архитектура: ARCHITECTURE.md
+      - Релизы: RELEASING.md
 
 extra:
   version_label: !ENV [DOCS_VERSION, "последняя версия"]

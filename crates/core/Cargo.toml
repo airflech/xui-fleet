@@ -1,0 +1,52 @@
+[package]
+name = "xui-fleet-core"
+description = "xui-fleet: движок (настройки, панель 3x-ui, SSH, синхронизация)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aes-gcm = "0.11.1"
+anyhow = "1.0.105"
+base64 = "0.23.1"
+flate2 = "1.1.11"
+hex = "0.4.3"
+idna = "1.1.0"
+indexmap = { version = "2.15.0", features = ["serde"] }
+jiff = "1.1.1"
+percent-encoding = "2.3.2"
+rand = "0.10.5"
+regex = "1.13.2"
+rusqlite = { version = "0.44", features = ["bundled"] }
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+scrypt = "0.12.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "float_roundtrip"] }
+serde_path_to_error = "0.1.20"
+sha1 = "0.11.0"
+sha2 = "0.11.0"
+socket2 = { version = "0.6.7", features = ["all"] }
+tar = "0.4.47"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "net", "time", "sync", "io-util", "macros"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
+url = "2.5.9"
+webpki-roots = "1"
+x25519-dalek = "3.0.0"
+yaml-rust2 = { version = "0.13.2", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nix = { version = "0.31", features = ["net"] }
+
+[dev-dependencies]
+tiny_http = "0.12"

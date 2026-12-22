@@ -8,11 +8,22 @@
    «chore(main): release X.Y.Z» с новой версией и CHANGELOG.
 3. Перед его слиянием — живая проверка на своих серверах:
    `cargo run --release -p xui-fleet-core --example live_check`. Сливать только при «ИТОГ: всё работает».
-4. После слияния создаётся тег и GitHub Release, а `release.yml` собирает установщики и командную строку для macOS,
-   Windows и Linux, прикладывает к релизу `latest.json`, SBOM, PDF документации и подтверждение происхождения сборки.
+4. После слияния создаётся тег и GitHub Release, а `release.yml` собирает установщики и командную строку для Windows
+   и Linux, прикладывает к релизу `latest.json`, SBOM, PDF документации и подтверждение происхождения сборки.
 
-Пока файлы готовы не для всех систем, релиз помечен как pre-release, и приложение предлагает предыдущий. Когда в
-`latest.json` есть все три системы, задача Publish снимает пометку.
+Пока файлы готовы не для обеих систем, релиз помечен как pre-release, и приложение предлагает предыдущий. Когда в
+`latest.json` есть Windows и Linux, задача Publish снимает пометку.
+
+## macOS
+
+Пока не проверяется и не выпускается сама: GitHub подолгу не выделяет машины с macOS, и релиз ждал бы их. Установщик
+можно добавить к готовому релизу:
+
+```bash
+gh workflow run release.yml -f tag=v0.20.0 -f platform=macos
+```
+
+Чтобы вернуть macOS насовсем, добавьте её в `ci.yml` (test и bundle), а в `release.yml` — в «all» и в список Publish.
 
 ## Настройка репозитория (один раз)
 
@@ -47,7 +58,7 @@ squash-коммита строку `Release-As: 0.20.0`.
 ## Если сборка одной системы упала
 
 ```bash
-gh workflow run release.yml -f tag=v0.20.0 -f platform=macos
+gh workflow run release.yml -f tag=v0.20.0 -f platform=windows
 ```
 
 Файлы приложатся к тому же релизу, `latest.json` дополнится этой системой.

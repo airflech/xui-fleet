@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -103,7 +103,6 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: |
-            target/release/bundle/dmg/*.dmg
             target/release/bundle/nsis/*.exe
             target/release/bundle/deb/*.deb
             target/release/bundle/rpm/*.rpm

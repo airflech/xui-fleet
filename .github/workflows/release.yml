@@ -10,7 +10,7 @@ on:
         description: Release tag, e.g. v1.0.0
         required: true
       platform:
-        description: Which installers to rebuild
+        description: Which installers to rebuild (all is Windows and Linux)
         type: choice
         options: [all, macos, windows, linux]
         default: all
@@ -70,7 +70,8 @@ jobs:
             git push
           fi
 
-  # Which tag and platforms to build: a fresh release builds everything.
+  # Which tag and platforms to build: a fresh release builds everything but macOS. GitHub is short of machines for it, and
+  # a release would hang on them; its installer is added to a release by hand, see docs/RELEASING.md.
   plan:
     name: Plan
     needs: release-please
@@ -91,7 +92,7 @@ jobs:
             {"key":"linux","name":"Linux","os":"ubuntu-22.04","args":"","targets":""}
           ]'
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select($p == "all" or .key == $p)]}' <<< "$all")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select(.key == $p or ($p == "all" and .key != "macos"))]}' <<< "$all")" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.name }}
@@ -180,7 +181,7 @@ jobs:
         with:
           subject-path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), ',') }},dist/*
 
-  # Held releases become the latest once every system can update to them.
+  # Held releases become the latest once Windows and Linux can update to them.
   publish:
     name: Publish
     needs: [plan, build]
@@ -198,7 +199,7 @@ jobs:
             exit 0
           fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p latest.json
-          missing=$(jq -r '["darwin-aarch64","darwin-x86_64","windows-x86_64","linux-x86_64"] - (.platforms | keys) | join(", ")' latest.json)
+          missing=$(jq -r '["windows-x86_64","linux-x86_64"] - (.platforms | keys) | join(", ")' latest.json)
           if [ -n "$missing" ]; then
             echo "::error::$TAG has no update for: $missing. Rebuild it, see docs/RELEASING.md."
             exit 1

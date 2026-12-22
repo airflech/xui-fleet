@@ -5,10 +5,11 @@
 use anyhow::{anyhow, Result};
 use serde_json::{json, Value};
 use std::{
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
     path::{Component, Path, PathBuf},
     sync::Arc,
 };
-use tiny_http::{Header, Request, Response, Server};
 use xui_fleet_core::{
     app::{App, Desktop, Install},
     profiles, provision, ssh,
@@ -36,24 +37,26 @@ impl Desktop for Browser {
     }
 }
 
-fn answer(app: &Arc<App>, mut r: Request) -> Result<()> {
-    let url = r.url().to_owned();
+const HTML: &str = "text/html; charset=utf-8";
+
+/// What the browser gets for this address: the status, the type and the content.
+fn answer(
+    app: &Arc<App>,
+    url: &str,
+    body: Option<&[u8]>,
+) -> Result<(&'static str, &'static str, Vec<u8>)> {
     if url.starts_with("/api/") {
-        let mut body = String::new();
-        r.as_reader().read_to_string(&mut body)?;
-        let body: Option<Value> = (r.method().as_str() == "POST")
-            .then(|| serde_json::from_str(&body))
-            .transpose()?;
+        let body: Option<Value> = body.map(serde_json::from_slice).transpose()?;
         let v = app
-            .answer(&url, body)
+            .answer(url, body)
             .unwrap_or_else(|e| json!({"error": format!("{e:#}")}));
-        return Ok(r.respond(Response::from_string(v.to_string()))?);
+        return Ok(("200 OK", "application/json", v.to_string().into_bytes()));
     }
     if url == "/sub-page" {
         // what a person sees when they open their link in a browser, for the documentation
         let apps = ["happ".to_owned(), "incy".to_owned()];
         let html = provision::unsupported_page(&apps, "Мой VPN", "https://t.me/my_support");
-        return Ok(r.respond(Response::from_string(html))?);
+        return Ok(("200 OK", HTML, html.to_string().into_bytes()));
     }
     let name = url
         .trim_start_matches('/')
@@ -71,7 +74,7 @@ fn answer(app: &Arc<App>, mut r: Request) -> Result<()> {
     )
     .ok()
     .filter(|_| inside) else {
-        return Ok(r.respond(Response::empty(404))?);
+        return Ok(("404 Not Found", "text/plain", vec![]));
     };
     if name == "index.html" {
         data = String::from_utf8(data)?
@@ -79,32 +82,60 @@ fn answer(app: &Arc<App>, mut r: Request) -> Result<()> {
             .into_bytes();
     }
     let kind = match name.rsplit('.').next() {
-        Some("html") => "text/html; charset=utf-8",
+        Some("html") => HTML,
         Some("js") => "text/javascript; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
         _ => "application/octet-stream",
     };
-    let header = Header::from_bytes("Content-Type", kind).map_err(|()| anyhow!("заголовок"))?;
-    Ok(r.respond(Response::from_data(data).with_header(header))?)
+    Ok(("200 OK", kind, data))
+}
+
+/// One request, one answer, and the connection is closed. By hand, because tiny_http could leave a connection waiting
+/// forever for a thread that another open connection holds: on a slow computer the page then never finished loading.
+fn serve(app: &Arc<App>, stream: TcpStream) -> Result<()> {
+    let mut input = BufReader::new(stream);
+    let mut first = String::new();
+    if input.read_line(&mut first)? == 0 {
+        return Ok(()); // the browser opened a connection in advance and did not need it
+    }
+    let mut words = first.split_whitespace();
+    let (method, url) = (words.next().unwrap_or(""), words.next().unwrap_or("/"));
+    let mut length = 0;
+    loop {
+        let mut line = String::new();
+        if input.read_line(&mut line)? == 0 || line.trim().is_empty() {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            if name.eq_ignore_ascii_case("content-length") {
+                length = value.trim().parse()?;
+            }
+        }
+    }
+    let mut body = vec![0; length];
+    input.read_exact(&mut body)?;
+    let (status, kind, data) = answer(app, url, (method == "POST").then_some(&body[..]))?;
+    let mut out = input.into_inner();
+    write!(
+        out,
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        data.len()
+    )?;
+    Ok(out.write_all(&data)?)
 }
 
 fn main() -> Result<()> {
     let port: u16 = std::env::args().nth(1).map_or(Ok(8791), |p| p.parse())?;
     let app = App::new(&profiles::base_config(), ssh::real(), Box::new(Browser));
-    let server = Arc::new(Server::http(("127.0.0.1", port)).map_err(|e| anyhow!("{e}"))?);
-    println!("http://{}/", server.server_addr());
-    let workers: Vec<_> = (0..8)
-        .map(|_| {
-            let (server, app) = (server.clone(), app.clone());
-            std::thread::spawn(move || {
-                while let Ok(r) = server.recv() {
-                    if let Err(e) = answer(&app, r) {
-                        eprintln!("{e:#}");
-                    }
-                }
-            })
-        })
-        .collect();
-    workers.into_iter().for_each(|w| w.join().unwrap_or(()));
+    let server = TcpListener::bind(("127.0.0.1", port))?;
+    println!("http://{}/", server.local_addr()?);
+    for stream in server.incoming() {
+        let (stream, app) = (stream?, app.clone());
+        std::thread::spawn(move || {
+            if let Err(e) = serve(&app, stream) {
+                eprintln!("{e:#}");
+            }
+        });
+    }
     Ok(())
 }

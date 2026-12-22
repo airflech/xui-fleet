@@ -21,6 +21,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -34,8 +35,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -45,6 +47,7 @@ jobs:
   ui:
     name: Page
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -60,6 +63,7 @@ jobs:
   security:
     name: Dependency audit
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
@@ -71,6 +75,7 @@ jobs:
     name: Dependency review
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
@@ -81,7 +86,8 @@ jobs:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
 
-  # Installers are the slowest part; build them only after merge to main.
+  # Installers are the slowest part; build them only after merge to main. macOS is checked here and not in pull requests:
+  # GitHub may take long to find a machine for it.
   # Release builds in release.yml cover tags.
   bundle:
     name: Installer (${{ matrix.os }})
@@ -90,13 +96,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: windows-latest
+            args: ""
+            targets: ""
+          - os: macos-latest
+            args: -- --target universal-apple-darwin
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with:
+          rust-targets: ${{ matrix.targets }}
       # Update signing needs the release key; CI checks the installers without it.
-      - run: npm run bundle
+      - run: npm run bundle ${{ matrix.args }}
       - uses: actions/upload-artifact@v7
         with:
           name: xui-fleet-${{ runner.os }}
@@ -104,15 +119,28 @@ jobs:
           if-no-files-found: error
           path: |
             target/release/bundle/nsis/*.exe
-            target/release/bundle/deb/*.deb
-            target/release/bundle/rpm/*.rpm
-            target/release/bundle/appimage/*.AppImage
+            target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      - name: The application for macOS is signed, for both processors, and starts
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          cp -R /tmp/dmg/xui-fleet.app /tmp/
+          codesign --verify --deep --strict --verbose=2 /tmp/xui-fleet.app
+          lipo /tmp/xui-fleet.app/Contents/MacOS/xui-fleet-app -verify_arch arm64 x86_64
+          XUI_FLEET_DATA_DIR=/tmp/xf-data /tmp/xui-fleet.app/Contents/MacOS/xui-fleet-app &
+          pid=$!
+          sleep 15
+          kill "$pid"
+      - name: Tests on macOS
+        if: runner.os == 'macOS'
+        run: cargo test --workspace --locked
 
   ci-ok:
     name: CI passed
     if: always()
     needs: [lint, test, ui, security, dependency-review, bundle]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       # "nothing failed" is not enough: a job GitHub found no machine for is neither a failure nor "cancelled" here.
       # The installers and the dependency review run on some events only, so they alone may be skipped.

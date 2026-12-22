@@ -10,9 +10,9 @@ on:
         description: Release tag, e.g. v1.0.0
         required: true
       platform:
-        description: Which installers to rebuild (all is Windows and Linux)
+        description: Which installer to build
         type: choice
-        options: [all, macos, windows, linux]
+        options: [all, windows, macos, linux]
         default: all
 
 permissions:
@@ -70,8 +70,8 @@ jobs:
             git push
           fi
 
-  # Which tag and platforms to build: a fresh release builds everything but macOS. GitHub is short of machines for it, and
-  # a release would hang on them; its installer is added to a release by hand, see docs/RELEASING.md.
+  # Which tag and platforms to build. "all" is Windows and macOS; the installer for Linux is added to a release by hand, see
+  # docs/RELEASING.md.
   plan:
     name: Plan
     needs: release-please
@@ -92,7 +92,7 @@ jobs:
             {"key":"linux","name":"Linux","os":"ubuntu-22.04","args":"","targets":""}
           ]'
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select(.key == $p or ($p == "all" and .key != "macos"))]}' <<< "$all")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select(.key == $p or ($p == "all" and .key != "linux"))]}' <<< "$all")" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.name }}
@@ -106,6 +106,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -181,11 +182,12 @@ jobs:
         with:
           subject-path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), ',') }},dist/*
 
-  # Held releases become the latest once Windows and Linux can update to them.
+  # Held releases become the latest once Windows can update to them. A failed macOS build does not hold Windows back: the run
+  # is red, and macOS is added by running this workflow again.
   publish:
     name: Publish
     needs: [plan, build]
-    if: always() && needs.build.result == 'success'
+    if: "!cancelled() && needs.plan.result == 'success'"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -199,7 +201,7 @@ jobs:
             exit 0
           fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p latest.json
-          missing=$(jq -r '["windows-x86_64","linux-x86_64"] - (.platforms | keys) | join(", ")' latest.json)
+          missing=$(jq -r '["windows-x86_64"] - (.platforms | keys) | join(", ")' latest.json)
           if [ -n "$missing" ]; then
             echo "::error::$TAG has no update for: $missing. Rebuild it, see docs/RELEASING.md."
             exit 1

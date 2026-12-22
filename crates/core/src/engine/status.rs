@@ -4,7 +4,7 @@ use crate::{
     history::{self, History, HEALTH_EVERY, TRAFFIC_EVERY},
     panel::is_panel_error,
     reconcile::flatten_nodes,
-    util::{median, now, now_i, round_i, sh, Loose},
+    util::{median, now, round_i, sh, Loose},
 };
 use anyhow::Result;
 use indexmap::IndexMap;
@@ -211,10 +211,7 @@ pub fn record(fleet: &Fleet, hist: &History) -> Result<Vec<String>> {
 fn record_warp(fleet: &Fleet, hist: &History) -> Result<Vec<String>> {
     let last = hist.last_warp().unwrap_or_default();
     let probe = fleet.probe_warp()?;
-    hist.add(
-        "warp",
-        &json!({"t": now_i(), "w": probe.nodes, "wa": probe.added, "r": probe.reality}),
-    )?;
+    hist.add_warp(&probe)?;
     let mut done = vec!["warp".to_owned()];
     let failed_before = |was: &Value, name: &str| was.get(name).is_some_and(Value::is_null);
     // Reality failed twice in a row on a server: the caller may switch its masking site (heal_reality)

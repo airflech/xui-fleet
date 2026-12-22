@@ -182,6 +182,20 @@ fn a_dead_cascade_is_reported() {
 }
 
 #[test]
+fn a_repaired_warp_is_seen_at_once() {
+    let n = ready();
+    n.world().no_traffic = true;
+    let log = n.fails("/api/warp/fix", json!({"name": "de"}));
+    assert!(log.contains("не пропускает трафик"), "{log}");
+    let warp = || n.get("/api/live")["warp"].clone();
+    assert_eq!(warp()["nodes"].get("de"), Some(&json!(null)), "{}", warp());
+
+    n.world().no_traffic = false;
+    n.post("/api/warp/fix", json!({"name": "de"}));
+    assert_eq!(warp()["nodes"]["de"], 40, "{}", warp());
+}
+
+#[test]
 fn the_life_of_a_user() {
     let n = ready();
     n.post("/api/user", json!({"name": "боб", "comment": "друг"}));

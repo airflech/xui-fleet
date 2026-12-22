@@ -6401,6 +6401,8 @@ name = "xui-fleet-app"
 version = "0.20.0"
 dependencies = [
  "anyhow",
+ "objc2-app-kit",
+ "objc2-foundation",
  "serde_json",
  "tauri",
  "tauri-build",

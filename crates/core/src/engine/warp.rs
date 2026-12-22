@@ -303,7 +303,10 @@ impl Fleet {
             }
         }
         crate::panel::sleep(6.0);
-        match self.probe_warp()?.nodes.get(name).copied().flatten() {
+        let probe = self.probe_warp()?;
+        // the map shows the latest check: without this one it would stay red until the next round
+        self.history().add_warp(&probe)?;
+        match probe.nodes.get(name).copied().flatten() {
             Some(ms) => Ok(format!("Готово: WARP на {name} работает ({ms} мс через главный сервер)")),
             None => bail!("{name}: WARP всё ещё не пропускает трафик — попробуйте «Перенастроить все серверы»"),
         }

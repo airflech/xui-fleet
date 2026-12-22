@@ -1,0 +1,43 @@
+# Temporary: a trial build for macOS on both kinds of machines. Not for main.
+name: Try macOS
+
+on:
+  push:
+    branches: [try/macos]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: npm run bundle -- --target universal-apple-darwin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: xui-fleet-macOS-${{ matrix.os }}
+          retention-days: 7
+          if-no-files-found: error
+          path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      - name: The installed application is whole, for both processors, and starts
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          cp -R /tmp/dmg/xui-fleet.app /tmp/
+          codesign --verify --deep --strict --verbose=2 /tmp/xui-fleet.app
+          lipo -info /tmp/xui-fleet.app/Contents/MacOS/xui-fleet-app
+          XUI_FLEET_DATA_DIR=/tmp/xf-data /tmp/xui-fleet.app/Contents/MacOS/xui-fleet-app > /tmp/app.log 2>&1 &
+          pid=$!
+          sleep 15
+          cat /tmp/app.log
+          ls -la /tmp/xf-data
+          kill "$pid"
+      - run: cargo test --workspace --locked

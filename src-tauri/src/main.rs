@@ -1,6 +1,8 @@
 //! The window of xui-fleet: shows the page and passes its requests to the engine. No web server, no open port.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod appmenu;
 mod desktop;
 mod tray;
 
@@ -47,8 +49,12 @@ fn start(tauri: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             matches!(url.scheme(), "tauri" | "about") || url.host_str() == Some("tauri.localhost")
         });
     window.build()?;
-    if let Err(e) = tray::build(tauri.handle()) {
-        note(&format!("значок в области уведомлений недоступен: {e}"));
+    match tray::build(tauri.handle()) {
+        Ok(()) if hidden => {
+            tray::dock(tauri.handle(), false); // autostart: only the icon at the clock
+        }
+        Ok(()) => {}
+        Err(e) => note(&format!("значок в области уведомлений недоступен: {e}")),
     }
 
     let begin = {
@@ -95,6 +101,8 @@ fn main() {
                 }
             }
         });
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(appmenu::build);
     let app = match builder.build(tauri::generate_context!()) {
         Ok(app) => app,
         Err(e) => {

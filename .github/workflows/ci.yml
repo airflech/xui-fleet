@@ -115,6 +115,12 @@ jobs:
     needs: [lint, test, ui, security, dependency-review, bundle]
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any required job failed
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      # "nothing failed" is not enough: a job GitHub found no machine for is neither a failure nor "cancelled" here.
+      # The installers and the dependency review run on some events only, so they alone may be skipped.
+      - name: Every required job has passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'to_entries | all(.value.result == "success"
+            or (.value.result == "skipped" and (.key == "bundle" or .key == "dependency-review")))' <<< "$NEEDS"

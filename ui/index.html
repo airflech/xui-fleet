@@ -1,0 +1,1057 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xui-fleet</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a101b'/%3E%3Cpath d='M7 16 C 14 16, 14 8, 24 8 M7 16 C 14 16, 14 24, 24 24' fill='none' stroke='%23c8f25a' stroke-width='2.6' stroke-linecap='round'/%3E%3Ccircle cx='7' cy='16' r='3.4' fill='%23c8f25a'/%3E%3Ccircle cx='24' cy='8' r='3' fill='%23e7eef8'/%3E%3Ccircle cx='24' cy='24' r='3' fill='%23e7eef8'/%3E%3C/svg%3E">
+<script>try { const th = localStorage.getItem('xf-theme'); if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th; } catch (e) {}</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2v4.3M12 11.5l-5.6 5.6M12 11.5l5.6 5.6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
+</svg>
+
+<div id="offline" class="offline hidden" role="status">Приложение не отвечает — если это надолго, закройте его и откройте снова</div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 20 20"><path class="lr" d="M4 10 C 9 10, 9 4.5, 15.5 4.5 M4 10 C 9 10, 9 15.5, 15.5 15.5"/><circle class="lh" cx="4" cy="10" r="2.6"/><circle class="ln" cx="15.5" cy="4.5" r="2.2"/><circle class="ln" cx="15.5" cy="15.5" r="2.2"/></svg></span><span>xui<span class="fleet">-fleet</span></span>
+      <a class="ver hidden" id="appVer" href="#h-update" title="Версия приложения — обновляется само"></a>
+      <button class="upd hidden" id="updPill" type="button"></button></div>
+    <div class="master hidden" id="masterBox">
+      <span class="dot" id="masterDot"></span>
+      <span class="where" id="masterline"></span>
+    </div>
+    <div class="spacer"></div>
+    <button class="jobchip hidden" id="jobchip" type="button" aria-controls="drawer"></button>
+    <button class="cmdbtn" id="cmdBtn" type="button" title="Быстрый поиск: пользователи, серверы, действия"><svg class="i"><use href="#i-search"/></svg><span class="txt">Поиск</span><kbd id="cmdKey">⌘K</kbd></button>
+    <button class="themebtn" id="themeBtn" type="button"><svg class="i"><use href="#i-auto"/></svg></button>
+    <button class="profbtn hidden" id="profileBtn" type="button" aria-haspopup="menu" title="Профиль: набор серверов на этом компьютере"><svg class="i"><use href="#i-user"/></svg><span class="txt" id="profileName"></span><svg class="i chev"><use href="#i-chevron"/></svg></button>
+    <div class="hidden" id="masterMenuWrap"></div>
+  </div>
+</header>
+
+<main>
+  <!-- first run -->
+  <section class="hidden" id="setup">
+    <div class="wz-hero">
+      <span class="logo big" aria-hidden="true"><svg viewBox="0 0 20 20"><path class="lr" d="M4 10 C 9 10, 9 4.5, 15.5 4.5 M4 10 C 9 10, 9 15.5, 15.5 15.5"/><circle class="lh" cx="4" cy="10" r="2.6"/><circle class="ln" cx="15.5" cy="4.5" r="2.2"/><circle class="ln" cx="15.5" cy="15.5" r="2.2"/></svg></span>
+      <div><h1>Соберём вашу сеть</h1>
+        <p>Четыре шага — и у пользователей будет одна ссылка-подписка на все подключения. Всё можно поменять позже.</p></div>
+      <div class="wz-alt"><span class="muted small">Сеть уже настроена на другом компьютере?</span>
+        <button class="btn sm" type="button" id="btnJoin">Подключить к синхронизации</button>
+        <button class="btn sm" type="button" data-click="btnAppImport">Восстановить из копии</button></div>
+    </div>
+    <div class="wz">
+      <form id="setupForm" class="wz-steps" novalidate>
+        <div class="step active" data-step="1">
+          <div class="step-h"><span class="num">1</span><b>Что будет делать главный сервер</b><span class="sum"></span></div>
+          <div class="step-b">
+            <div class="roles" id="setupRoles">
+              <label class="role"><input type="radio" name="role" value="gateway" checked><span><b>Вход для зарубежных серверов</b>
+                Пользователи подключаются к этому серверу, а трафик уходит через ваши зарубежные серверы (каскад) — например, когда он стоит в вашей стране, а прямой доступ за рубеж блокируют. Так работает обход блокировок «белых списков».</span></label>
+              <label class="role"><input type="radio" name="role" value="vpn"><span><b>Сам VPN-сервер</b>
+                Один сервер — и есть ваш VPN: пользователи подключаются к нему напрямую. Зарубежные серверы можно добавить позже.</span></label>
+              <label class="role"><input type="radio" name="role" value="both"><span><b>И то и другое</b>
+                Свои подключения плюс каскады на зарубежные серверы.</span></label>
+            </div>
+            <div class="step-f"><button class="btn primary" type="button" data-next>Дальше</button></div>
+          </div>
+        </div>
+        <div class="step" data-step="2">
+          <div class="step-h"><span class="num">2</span><b>Сервер и доступ к нему</b><span class="sum"></span></div>
+          <div class="step-b">
+            <div class="grid2">
+              <div><label class="f" for="s_host">IP-адрес или домен сервера</label><input type="text" id="s_host" name="host" required placeholder="203.0.113.10"></div>
+              <div><label class="f" for="s_name">Короткое имя</label><input type="text" id="s_name" name="name" required value="main" pattern="[a-z0-9][a-z0-9\-]*" title="Латиница в нижнем регистре, цифры и дефис"></div>
+            </div>
+            <div data-ssh></div>
+            <div id="s_label_box" class="hidden"><label class="f" for="s_label">Название в приложениях <span class="muted">— пусто: по стране сервера</span></label>
+              <input type="text" id="s_label" name="label" placeholder="например, Netherlands"></div>
+            <div class="hint">Пароль нужен один раз: приложение само поставит 3x-ui и всё настроит, а пароль сохранит только на этом компьютере.</div>
+            <div class="step-f"><button class="btn ghost" type="button" data-back>Назад</button><button class="btn primary" type="button" data-next>Дальше</button></div>
+          </div>
+        </div>
+        <div class="step" data-step="3">
+          <div class="step-h"><span class="num">3</span><b>Как раздавать подписку</b><span class="sum"></span></div>
+          <div class="step-b">
+            <label class="f" for="s_tls">Сертификат для подписок</label>
+            <select id="s_tls" name="tls">
+              <option value="ip">Let's Encrypt на IP-адрес (нужен открытый порт 80)</option>
+              <option value="domain">Let's Encrypt на домен (нужен открытый порт 80)</option>
+              <option value="selfsigned">Самоподписанный (приложения могут не скачать подписку)</option>
+            </select>
+            <div id="s_domain_box" class="hidden"><label class="f" for="s_domain">Домен</label><input type="text" id="s_domain" name="domain" placeholder="panel.example.com">
+              <div class="hint">Сначала у регистратора направьте A-запись домена на адрес сервера. Домен удобнее: если его заблокируют, можно перейти на резервный.</div></div>
+            <div class="step-f"><button class="btn ghost" type="button" data-back>Назад</button><button class="btn primary" type="button" data-next>Дальше</button></div>
+          </div>
+        </div>
+        <div class="step" data-step="4">
+          <div class="step-h"><span class="num">4</span><b>Первый пользователь</b><span class="sum"></span></div>
+          <div class="step-b">
+            <label class="f" for="s_user">Имя <span class="muted">— необязательно, можно добавить позже</span></label>
+            <input type="text" id="s_user" name="user" placeholder="me">
+            <div class="formerr" role="alert"></div>
+            <div class="step-f"><button class="btn ghost" type="button" data-back>Назад</button><button class="btn primary" type="submit">Установить и настроить</button></div>
+            <div class="hint">Займёт 2–5 минут: установка 3x-ui, сертификат, подключения. Журнал покажет каждый шаг.</div>
+          </div>
+        </div>
+      </form>
+      <aside class="wz-map" aria-label="Как будет устроена сеть"><div id="setupMap"></div><div class="wz-cap" id="setupCap"></div></aside>
+    </div>
+  </section>
+
+  <div class="notice bad hidden" id="notready" role="alert">
+    <div class="grow"><b>Главный сервер ещё не подключён</b>
+      <div class="small" id="notreadyText">Не удалось войти на сервер или настройка не завершена. Проверьте адрес, логин и пароль.</div></div>
+    <button class="btn sm" id="btnRetry">Повторить</button>
+    <button class="btn sm primary" id="btnFixAccess">Изменить доступ</button>
+  </div>
+
+  <div id="app" class="hidden">
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="servers" aria-selected="true">Серверы <span class="count" id="cntServers">0</span></button>
+      <button class="tab" role="tab" data-tab="users">Пользователи <span class="count" id="cntUsers">0</span></button>
+      <button class="tab" role="tab" data-tab="inbounds">Входящие</button>
+      <button class="tab" role="tab" data-tab="panels">Панели 3x-ui</button>
+      <button class="tab" role="tab" data-tab="backups">Бэкапы</button>
+      <button class="tab" role="tab" data-tab="stats">Статистика</button>
+      <button class="tab" role="tab" data-tab="help">Помощь</button>
+    </nav>
+
+    <!-- servers -->
+    <section data-pane="servers">
+      <div class="bar">
+        <h1>Серверы</h1>
+        <div class="spacer"></div>
+        <div class="toolbar">
+        <span class="live-age" id="liveAge" aria-live="off"></span>
+        <button class="btn ghost icon" id="btnRefresh" title="Обновить состояние" aria-label="Обновить состояние"><svg class="i"><use href="#i-refresh"/></svg></button>
+        <div class="menu-wrap">
+          <button class="btn" id="btnFleetMenu" aria-haspopup="menu">Обслуживание <svg class="i" style="width:14px"><use href="#i-chevron"/></svg></button>
+        </div>
+        <button class="btn sync" id="btnApply" type="button" aria-live="polite"><span class="sdot"></span><span id="driftText">Сверяю…</span></button>
+        <button class="btn primary" id="btnAddNode"><svg class="i"><use href="#i-plus"/></svg>Добавить сервер</button>
+        </div>
+      </div>
+      <div class="routemap hidden" id="routeMap"></div>
+      <div class="attn hidden" id="attention" aria-live="polite"></div>
+      <div class="cards" id="nodeCards"></div>
+      <div class="panel hidden" id="noNodes"><div class="empty"><b>Зарубежных серверов пока нет</b>
+        Добавьте первый — установка и подключение к главной панели пройдут сами.<br><br>
+        <button class="btn primary" data-click="btnAddNode"><svg class="i"><use href="#i-plus"/></svg>Добавить сервер</button></div></div>
+    </section>
+
+    <!-- users -->
+    <section data-pane="users" class="hidden">
+      <div class="bar">
+        <h1>Пользователи</h1>
+        <span class="tag ok hidden" id="onlineTag"><span class="dot ok" style="box-shadow:none"></span><span id="onlineText"></span></span>
+        <div class="spacer"></div>
+        <button class="btn" id="btnGroups"><svg class="i"><use href="#i-user"/></svg>Группы</button>
+        <button class="btn primary" id="btnAddUser"><svg class="i"><use href="#i-plus"/></svg>Добавить пользователя</button>
+        <div class="lead" id="usersLead">Одна ссылка-подписка содержит все подключения.</div>
+      </div>
+      <div class="panel">
+        <div class="panel-h">
+          <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="userSearch" placeholder="Поиск по имени" aria-label="Поиск по имени"></label>
+          <div class="seg" role="group" aria-label="Фильтр">
+            <button type="button" data-filter="all" aria-pressed="true">Все</button>
+            <button type="button" data-filter="online" aria-pressed="false">Онлайн</button>
+            <button type="button" data-filter="attention" aria-pressed="false" title="Истекает срок, кончается трафик, превышены лимиты или выключен">Внимание <span class="cnt" id="cntAttention"></span></button>
+          </div>
+          <label class="sortsel"><span class="muted small">Сортировка</span>
+            <select id="userSort" aria-label="Сортировка">
+              <option value="activity">сначала онлайн</option>
+              <option value="name">по имени</option>
+              <option value="traffic">по трафику</option>
+              <option value="expiry">по сроку действия</option>
+            </select></label>
+        </div>
+        <div class="list" id="userRows"></div>
+      </div>
+    </section>
+
+    <!-- panels -->
+    <section data-pane="inbounds" class="hidden">
+      <div class="bar">
+        <h1>Входящие</h1>
+        <div class="spacer"></div>
+        <button class="btn icon" id="btnInbounds" title="Обновить" aria-label="Обновить"><svg class="i"><use href="#i-refresh"/></svg></button>
+        <div class="lead">Все подключения главной панели 3x-ui (вкладка «Входящие»), включая размещённые на зарубежных серверах. Подключения с меткой xui-fleet программа поддерживает сама; остальные — ваши.</div>
+      </div>
+      <div id="inboundRows"></div>
+    </section>
+
+    <section data-pane="panels" class="hidden">
+      <div class="bar">
+        <h1>Панели 3x-ui</h1>
+        <div class="spacer"></div>
+        <button class="btn" id="btnPanels"><svg class="i"><use href="#i-key"/></svg>Показать данные для входа</button>
+        <div class="lead">Ссылки, логины и пароли берутся с самих серверов и проверяются входом.</div>
+      </div>
+      <div id="panelRows"><div class="panel"><div class="empty"><b>Данные для входа скрыты</b>Нажмите «Показать данные для входа» — сервис подключится к серверам и проверит вход.</div></div></div>
+    </section>
+
+    <!-- help -->
+    <section data-pane="stats" class="hidden">
+      <div class="bar">
+        <h1>Статистика</h1>
+        <div class="spacer"></div>
+        <div class="seg" role="group" aria-label="Период">
+          <button type="button" data-statdays="7" aria-pressed="true">7 дней</button>
+          <button type="button" data-statdays="30" aria-pressed="false">30 дней</button>
+        </div>
+        <div class="lead" id="statSince"></div>
+      </div>
+      <div class="panel"><div class="panel-h"><b>Доступность маршрутов</b><span class="muted small">замеры с главного сервера — из его сети</span></div>
+        <div class="panel-b"><div class="atable" id="statAvail"></div></div></div>
+      <div class="panel"><div class="panel-h"><b>Трафик по дням</b><span class="muted small">по серверам выхода</span></div>
+        <div class="panel-b"><div id="statDaily"></div><div class="atable" id="statRoutes" style="margin-top:14px"></div></div></div>
+      <div class="panel"><div class="panel-h"><b>Кто больше всех тратит</b><span class="muted small">за период, щелчок — карточка пользователя</span></div>
+        <div class="panel-b"><div id="statUsers"></div></div></div>
+    </section>
+
+    <section data-pane="help" class="hidden">
+      <div class="help">
+        <nav aria-label="Разделы помощи">
+          <a href="#h-start">Запуск на компьютере</a><a href="#h-sync">Несколько компьютеров</a><a href="#h-update">Обновление приложения</a><a href="#h-move">Копия приложения</a><a href="#h-profiles">Профили и выход</a>
+          <a href="#h-roles">Главный сервер</a><a href="#h-add">Добавить сервер</a><a href="#h-users">Пользователи</a><a href="#h-inbounds">Входящие</a><a href="#h-remove">Удаление серверов</a>
+          <a href="#h-conn">Какое подключение выбрать</a><a href="#h-ru">Российские сайты</a>
+          <a href="#h-domain">Если заблокируют домен</a><a href="#h-backup">Бэкапы и перенос мастера</a><a href="#h-trouble">Если что-то не работает</a>
+        </nav>
+        <article>
+          <h2 id="h-start">Запуск на компьютере</h2>
+          <p>Скачайте установщик для своей системы со страницы <a href="https://github.com/airflech/xui-fleet/releases/latest" target="_blank" rel="noopener">GitHub → Releases</a>.
+            Больше ничего ставить не нужно. Права администратора не требуются.</p>
+          <div class="os">
+            <div><b>Windows</b><ol><li>Запустите <code>…-setup.exe</code>.</li><li>Если Windows предупредит — «Подробнее» → «Выполнить в любом случае».</li><li>Приложение появится в меню «Пуск».</li></ol></div>
+            <div><b>macOS</b><ol><li>Откройте <code>.dmg</code> и перетащите xui-fleet в «Программы».</li><li>Если macOS не даёт открыть — «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть».</li></ol></div>
+            <div><b>Linux</b><ol><li>Установите <code>.deb</code> или <code>.rpm</code> либо запустите <code>.AppImage</code>.</li><li>Само обновляется только AppImage.</li></ol></div>
+          </div>
+          <p>Если на этом компьютере стояла прежняя версия (та, что открывалась в браузере), приложение при первом запуске само перенесёт из неё серверы,
+            доступы, бэкапы, историю и синхронизацию. Старая папка остаётся как была; саму прежнюю версию больше не запускайте.
+            Закрытое окно не останавливает приложение: оно остаётся в значке у часов, следит за сетью, синхронизирует данные и присылает
+            напоминания. Остановить совсем — «Выйти» в меню значка; там же «Запускать при входе в систему».</p>
+
+          <h2 id="h-sync">Несколько компьютеров</h2>
+          <p>Включите синхронизацию один раз: «Бэкапы» → «Синхронизация между компьютерами» → «Включить…», выберите сервер и придумайте пароль.
+            Данные приложения хранятся на этом сервере в зашифрованном виде; любое изменение уходит туда за несколько секунд,
+            а остальные компьютеры забирают его при запуске и раз в минуту, пока приложение открыто.</p>
+          <p>На новом компьютере запустите приложение и на первом экране нажмите «Подключить к синхронизации…»: адрес сервера,
+            SSH-пароль и пароль синхронизации. Если два компьютера поменяли что-то одновременно, изменения объединяются: добавленные на разных
+            компьютерах серверы и пользователи сохраняются оба; если одно и то же поле изменили на обоих, остаётся последнее. На сервере хранятся 10 последних версий.</p>
+
+          <h2 id="h-update">Обновление приложения</h2>
+          <p>Приложение само проверяет новые версии на <a href="https://github.com/airflech/xui-fleet/releases" target="_blank" rel="noopener">GitHub</a>
+            при запуске и раз в 30 минут. Когда выходит новая, в шапке появляется кнопка «Доступна 0.x.y»: она открывает окно «Версии»
+            со списком изменений и кнопкой «Обновить». Там же можно включить «Обновлять автоматически», выбрать, предлагать ли пререлизы,
+            и вернуться на любую прежнюю версию.</p>
+          <p>Если другой компьютер уже перешёл на новую ветку версий, кнопка станет жёлтой «Нужно обновление»: до обновления этот компьютер
+            сохраняет свои изменения у себя, а после — объединяет их с данными на сервере, ничего не теряя.</p>
+          <p class="muted small" id="appVersion"></p>
+
+          <h2 id="h-move">Копия приложения</h2>
+          <ol><li>Здесь: «Бэкапы» → «Копия приложения» → «Сохранить копию…», придумайте пароль. Приложение спросит, куда сохранить файл <code>.xfleet</code>.</li>
+            <li>Установите приложение на новом компьютере и перенесите туда этот файл.</li>
+            <li>Запустите там приложение и на первом экране нажмите «Восстановить из копии приложения…».</li></ol>
+          <p>В копии — настройки, доступы к серверам и бэкапы главного сервера. Без пароля её не открыть, и восстановить пароль нельзя.</p>
+
+          <h2 id="h-profiles">Профили и выход</h2>
+          <p>Профиль — отдельный набор серверов со своими доступами, бэкапами и синхронизацией. Переключаются кнопкой с вашим профилем
+            в шапке, как аккаунты в мессенджере: выходить, чтобы посмотреть другую сеть, не нужно. «Новый профиль» открывает окно
+            первого запуска, текущий остаётся как есть.</p>
+          <p>«Выйти из профиля» стирает с этого компьютера всё, что программа о нём знает: настройки серверов, SSH-пароли, ключи доступа
+            к панелям, бэкапы главного сервера и пароль синхронизации. Серверы, пользователи и их подписки не меняются, копия на сервере
+            синхронизации остаётся — другие компьютеры продолжат работать. Чтобы вернуться к этим серверам, заранее сохраните копию
+            приложения или подключитесь к синхронизации заново. «Стереть всё с этого компьютера» делает то же для всех профилей сразу
+            и открывает окно первого запуска, как после установки.</p>
+
+          <h2 id="h-roles">Главный сервер</h2>
+          <p>Через главный сервер всегда идут подписки и управление. Кроме этого, у него может быть одна или обе роли
+            (карточка «Главный сервер» → «⋯» → «Роль и подключения»):</p>
+          <table><tr><th>Роль</th><th>Когда выбирать</th></tr>
+            <tr><td><b>Каскады</b></td><td>Промежуточный сервер (например, в вашей стране). Пользователи подключаются к нему, а трафик уходит через ваши зарубежные серверы — так работает даже там, где зарубежные IP заблокированы.</td></tr>
+            <tr><td><b>Сам VPN-сервер</b></td><td>У вас один сервер (обычно за рубежом), и он — ваш VPN. Пользователи получают его собственный набор подключений.</td></tr></table>
+
+          <h2 id="h-add">Добавить сервер</h2>
+          <p>«Серверы» → «Добавить сервер»: адрес, короткое имя и пароль SSH. Остальное сервис делает сам: ставит 3x-ui, создаёт тот же набор
+            подключений, что у остальных серверов, подбирает маскировку под соседний сайт, регистрирует WARP и ставит сайт-витрину.
+            Ход работы виден в журнале справа снизу.</p>
+
+          <h2 id="h-users">Пользователи</h2>
+          <p>«Пользователи» → «Добавить пользователя». Сразу откроется <b>приглашение</b> — готовый текст для мессенджера: ссылка,
+            какое приложение поставить и что нажать. Его можно скопировать и позже: стрелка у кнопки «Ссылка» → «Приглашение».
+            Если человек откроет ссылку в браузере, он увидит страницу с теми же тремя шагами и кнопкой «Добавить в Happ».</p>
+          <p>Чтобы людям было куда написать, задайте «Домены и адреса» → «Поддержка» (@ник в Telegram): в Happ появится кнопка
+            «Поддержка», а когда подписка закончится, кнопка продления тоже поведёт туда. Happ заранее напоминает об окончании.</p>
+          <p>Продлить — в карточке пользователя кнопками «+1 мес», «+3 мес», «+1 год». Карточка начинается с итога: работает ли его
+            подписка, а если нет — почему (срок, трафик, выключен).</p>
+          <p>Под именем — трафик за всё время, число устройств и IP-адресов; рядом с «онлайн сейчас» — серверы, через которые человек
+            подключён. Клик по пользователю открывает карточку: устройства (модель, система, приложение, когда впервые и в последний раз),
+            IP-адреса с сервером и лимиты. Красным отмечено то, что превышает лимит.</p>
+          <p>Устройства видны, если приложение сообщает о себе при обновлении подписки (Happ, v2RayTun, INCY). Лимит устройств не даёт
+            новой копии подписки заработать; «Забыть» освобождает место. Конфиг, уже скопированный в приложение, этот лимит не остановит —
+            для этого лимит IP: лишние одновременные адреса 3x-ui отключает на время. Трафик считается на пользователя целиком,
+            по отдельным подключениям 3x-ui его не делит.</p>
+
+          <p>В карточке пользователя — «Настройки» (комментарий, лимит трафика, срок, включён ли), «Сбросить трафик» и
+            «Удалить пользователя»: он удаляется из панели и из настроек, перед этим делается бэкап главного сервера.</p>
+
+          <h2 id="h-inbounds">Входящие</h2>
+          <p>То же, что вкладка «Входящие» в панели 3x-ui: все подключения главной панели, в том числе размещённые на зарубежных
+            серверах, с трафиком и числом клиентов. Свои входящие можно переименовать, сменить порт, выключить и удалить.</p>
+          <p>Подключения с меткой xui-fleet программа поддерживает сама: порт и вкл/выкл меняются здесь (каскад и файрвол
+            подстроятся), название — в «Название и подключения» сервера. Удаление выключает этот тип подключения у сервера,
+            и программа его больше не создаёт. Прямое подключение только скрывается из подписок — через него идут каскады.</p>
+
+          <h2 id="h-remove">Удаление серверов</h2>
+          <p>«⋯» сервера → «Удалить сервер», для главного — его меню → «Удалить главный сервер». «Только из xui-fleet»: сервер
+            убирается из сети, 3x-ui на нём работает дальше. «Полностью, вместе с 3x-ui»: с сервера по SSH удаляются 3x-ui с базой,
+            сайт-витрина, сертификаты и правила файрвола для его портов; SSH-доступ и nginx остаются. Перед удалением всегда
+            делается бэкап главного сервера; если панель не отвечает и бэкап сделать нельзя, программа спросит, удалять ли без него. После удаления главного профиль открывается с окна первого запуска, бэкап остаётся.</p>
+
+          <h2 id="h-conn">Какое подключение выбрать</h2>
+          <p>Подписка сгруппирована по странам, внутри — сначала лучшие подключения. Обычно достаточно первого в списке.</p>
+          <table><tr><th>Подключение</th><th>Когда</th></tr>
+            <tr><td>через главный (XHTTP)</td><td>Основное. Работает почти везде, в том числе в мобильных сетях с «белыми списками».</td></tr>
+            <tr><td>XHTTP</td><td>Напрямую к зарубежному серверу, быстрее, если его IP не заблокирован.</td></tr>
+            <tr><td>Hysteria2</td><td>Быстрое подключение по UDP. Если не работает — ваша сеть режет UDP, берите XHTTP.</td></tr>
+            <tr><td>WARP</td><td>Выход в интернет с адреса Cloudflare — для сайтов, которые не пускают VPN.</td></tr></table>
+
+          <h2 id="h-ru">Российские сайты</h2>
+          <p>Банки, Госуслуги и маркетплейсы работают мимо VPN: в Happ это делает профиль «RU напрямую», который приходит вместе с подпиской,
+            а у подключений через главный сервер российские сайты открываются прямо с него (если он в России).</p>
+          <p>Что ещё пустить мимо VPN — игры, банк, рабочие сервисы — настраивается в карточке «Главный сервер» → «⋯» → «Сайты напрямую, мимо VPN»:
+            готовые наборы Steam и CS2, свои наборы (кнопка «Состав» — посмотреть и изменить) и отдельные сайты и сети. Пользователям нужно обновить подписку.</p>
+
+          <h2 id="h-domain">Если заблокируют домен</h2>
+          <ol><li>Заранее: карточка «Главный сервер» → «⋯» → «Резервный домен», и раздайте пользователям резервные ссылки (кнопка «Резерв» у пользователя) — подписка будет открываться по обоим доменам.</li>
+            <li>Там же «Адреса подключений через главный» → «Основной и резервный»: у каждого подключения через главный сервер в подписке будет вторая ссылка через резервный домен («· резерв»). Пользователям ничего делать не нужно — достаточно обновить подписку.</li>
+            <li>Если заблокировали основной домен: «⋯» → «Перейти на …» — резервный станет основным. Пользователи открывают резервную ссылку на подписку. Подключения напрямую к зарубежным серверам блокировка домена не затрагивает.</li></ol>
+
+          <h2 id="h-backup">Бэкапы и перенос главного сервера</h2>
+          <p>Бэкап главной панели делается сам перед изменениями (серия правок за 15 минут — один бэкап, перед удалением — всегда); хранятся 10 последних и по одному за каждый из 30 дней (вкладка «Бэкапы», с причиной создания).
+            Если главный сервер заблокируют: «Бэкапы» → «Перенести…» — на новый сервер ставится 3x-ui и восстанавливается всё; затем смените A-запись домена.</p>
+
+          <h2 id="h-trouble">Если что-то не работает</h2>
+          <ul><li><b>Подключение не открывает сайты</b> — обновите подписку в приложении и попробуйте следующее подключение той же страны.</li>
+            <li><b>Сервер «Недоступен»</b> — включите его, затем «Обслуживание» → «Перенастроить все серверы»: сервис зайдёт на каждый сервер и починит расхождения.</li>
+            <li><b>Проверить все подключения разом</b> — «Обслуживание» → «Проверить подключения».</li>
+            <li><b>Ошибка входа на сервер</b> — «⋯» у сервера → «Адрес и доступ по SSH».</li>
+            <li><b>Журнал работы приложения</b> — macOS: <code>~/Library/Logs/xui-fleet.log</code>, Windows: <code>%APPDATA%\xui-fleet\xui-fleet.log</code>, Linux: <code>~/.local/share/xui-fleet/xui-fleet.log</code>.</li></ul>
+          <p class="muted small">Шрифты Inter Tight и JetBrains Mono — SIL Open Font License; флаги стран — Twemoji, © Twitter и авторы, CC-BY 4.0.
+            Всё это встроено в приложение и работает без интернета.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- backups -->
+    <section data-pane="backups" class="hidden">
+      <div class="bar">
+        <h1>Бэкапы и перенос</h1>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="btnBackupOpen"><svg class="i"><use href="#i-folder"/></svg>Открыть папку</button>
+        <button class="btn primary" id="btnBackup">Сделать бэкап</button>
+        <div class="lead">База 3x-ui целиком и сертификат домена. Бэкап делается сам перед изменениями (серия правок за 15 минут — один бэкап, перед удалением — всегда). Хранятся 10 последних и по одному за каждый из 30 дней.</div>
+      </div>
+      <div class="section-t" style="margin-top:6px">Главный сервер</div>
+      <div class="panel"><div class="list timeline" id="backupRows"></div></div>
+      <div class="hint" style="margin:10px 2px 0;overflow-wrap:anywhere">Папка: <span class="mono" id="backupDir"></span></div>
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-b" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1;min-width:240px"><h2>Перенос главного сервера</h2>
+            <div class="muted small">Если главный сервер заблокирован: на новый сервер ставится 3x-ui и восстанавливается всё из бэкапа. Старый не трогается.</div></div>
+          <button class="btn danger" id="btnMigrate">Перенести…</button>
+        </div>
+      </div>
+      <div class="section-t">Это приложение</div>
+      <div class="panel" style="margin-top:0">
+        <div class="panel-b" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1;min-width:240px"><h2>Синхронизация между компьютерами</h2>
+            <div id="syncState"></div><div class="muted small" id="syncText">Загружаю…</div><div class="err" id="syncErr"></div></div>
+          <div id="syncBtns" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <div class="panel-b" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1;min-width:240px"><h2>Копия приложения</h2>
+            <div class="muted small">Один файл под паролем: настройки, доступы к серверам и бэкапы главного сервера. Восстанавливается на любом компьютере — Windows, macOS или Linux.</div></div>
+          <button class="btn" id="btnAppImport">Восстановить…</button>
+          <button class="btn primary" id="btnAppExport">Сохранить копию…</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- job drawer -->
+<aside class="drawer hidden" id="drawer" aria-live="polite">
+  <div class="drawer-h">
+    <button class="btn ghost sm icon hidden" id="jobback" title="К текущей операции" aria-label="К текущей операции"><svg class="i" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></button>
+    <span id="jobicon"></span><span class="grow" id="jobtitle">Журнал</span>
+    <button class="btn ghost sm" id="jobhistBtn" title="Прошлые операции этого профиля"><svg class="i"><use href="#i-log"/></svg>История</button>
+    <button class="btn ghost sm icon" id="jobhide" aria-label="Свернуть журнал"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <pre class="log" id="joblog"></pre>
+  <div class="jobhist hidden" id="jobhist"></div>
+  <div class="jobfoot hidden" id="jobfoot"></div>
+</aside>
+
+<!-- floating menus -->
+<div class="menu hidden" id="fleetMenu" role="menu">
+  <button role="menuitem" id="btnForce"><svg class="i"><use href="#i-play"/></svg><span>Перенастроить все серверы<small>Зайти на каждый по SSH, проверить и перезапустить что нужно, проверить каскады</small></span></button>
+  <button role="menuitem" id="btnCheck"><svg class="i"><use href="#i-pulse"/></svg><span>Проверить подключения<small>Трафик через каждую ссылку подписки</small></span></button>
+  <button role="menuitem" id="btnUpgrade"><svg class="i"><use href="#i-up"/></svg><span>Обновить 3x-ui<small>Сначала ноды, затем главный сервер</small></span></button>
+</div>
+<div class="menu hidden" id="masterMenu" role="menu">
+  <button role="menuitem" id="btnRole"><svg class="i"><use href="#i-net"/></svg><span>Роль и подключения<small>VPN-сервер, каскады, название</small></span></button>
+  <hr>
+  <button role="menuitem" id="btnDomains"><svg class="i"><use href="#i-globe"/></svg><span>Домены и адреса<small id="domainsNow"></small></span></button>
+  <button role="menuitem" id="btnMasterBilling"><svg class="i"><use href="#i-chart"/></svg><span>Оплата сервера<small id="billingNow"></small></span></button>
+  <button role="menuitem" id="btnTgProxy"><svg class="i"><use href="#i-phone"/></svg><span>Telegram без VPN<small id="tgProxyNow"></small></span></button>
+  <button role="menuitem" id="btnTelegram"><svg class="i"><use href="#i-bell"/></svg><span>Уведомления в Telegram<small id="telegramNow"></small></span></button>
+  <button role="menuitem" id="btnDirect"><svg class="i"><use href="#i-ext"/></svg><span>Сайты напрямую, мимо VPN<small id="directNow"></small></span></button>
+  <hr>
+  <button role="menuitem" id="btnMasterAccess"><svg class="i"><use href="#i-key"/></svg><span>Адрес и доступ по SSH</span></button>
+  <button role="menuitem" id="btnMasterRotate"><svg class="i"><use href="#i-refresh"/></svg><span>Сменить маскировку<small>Новые ключи подключений главного сервера</small></span></button>
+  <hr>
+  <button role="menuitem" id="btnMasterRemove" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Удалить главный сервер<small>Вся сеть этого профиля</small></span></button>
+</div>
+<div class="menu hidden" id="linkMenu" role="menu">
+  <button role="menuitem" data-link="invite"><svg class="i"><use href="#i-copy"/></svg><span>Приглашение<small>Ссылка и три шага — для мессенджера</small></span></button>
+  <button role="menuitem" data-link="main"><svg class="i"><use href="#i-copy"/></svg><span>Основная ссылка<small id="linkMain"></small></span></button>
+  <button role="menuitem" data-link="reserve"><svg class="i"><use href="#i-copy"/></svg><span>Резервная ссылка<small id="linkReserve"></small></span></button>
+</div>
+<div class="menu hidden" id="profileMenu" role="menu">
+  <div class="menu-h">Профили на этом компьютере</div>
+  <div id="profileList"></div>
+  <hr>
+  <button role="menuitem" id="btnProfileNew"><svg class="i"><use href="#i-plus"/></svg><span>Новый профиль<small>Другой набор серверов — с окна первого запуска</small></span></button>
+  <button role="menuitem" id="btnProfileRename"><svg class="i"><use href="#i-edit"/></svg><span>Переименовать профиль</span></button>
+  <hr>
+  <button role="menuitem" id="btnProfileLogout" class="danger"><svg class="i"><use href="#i-logout"/></svg><span>Выйти из профиля<small>Стереть его данные с этого компьютера</small></span></button>
+  <button role="menuitem" id="btnProfileWipe" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Стереть всё с этого компьютера<small>Все профили, бэкапы и доступы</small></span></button>
+</div>
+<div class="menu hidden" id="nodeMenu" role="menu">
+  <button role="menuitem" data-act="label"><span>Название и подключения</span></button>
+  <button role="menuitem" data-act="access"><span>Адрес и доступ по SSH</span></button>
+  <button role="menuitem" data-act="billing"><span>Оплата сервера<small>До какого числа оплачен — напоминание заранее</small></span></button>
+  <button role="menuitem" data-act="apply"><span>Перенастроить этот сервер<small>Проверить по SSH и вернуть его настройки и каскад; другие не трогаются</small></span></button>
+  <button role="menuitem" data-act="rotate"><span>Сменить маскировку<small>Если подключения к серверу начали блокировать</small></span></button>
+  <hr>
+  <button role="menuitem" data-act="remove" class="danger"><span>Удалить сервер</span></button>
+</div>
+
+<dialog id="dlgNode"><form id="nodeForm">
+  <div class="dlg-h"><h2>Новый зарубежный сервер</h2><p>Установка 3x-ui, подключение к главной панели и каскад через главный сервер — автоматически.</p></div>
+  <div class="dlg-b">
+    <div class="grid2">
+      <div><label class="f" for="n_host">IP-адрес или домен</label><input type="text" id="n_host" name="host" required placeholder="198.51.100.20"></div>
+      <div><label class="f" for="n_name">Короткое имя</label><input type="text" id="n_name" name="name" required placeholder="de-fra-1" pattern="[a-z0-9][a-z0-9\-]*" title="Латиница в нижнем регистре, цифры и дефис"></div>
+    </div>
+    <div class="grid2">
+      <div><label class="f" for="n_label">Название в приложении</label><input type="text" id="n_label" name="label" placeholder="по стране"></div>
+      <div><label class="f" for="n_flag">Флаг</label><select id="n_flag" name="flag" data-flags></select></div>
+    </div>
+    <div class="tpl" id="nodeTemplate"></div>
+    <div data-ssh></div>
+    <details class="more">
+      <summary>Дополнительно</summary>
+      <label class="f" for="n_port">Порт прямого подключения</label>
+      <input type="number" id="n_port" name="port" placeholder="443" min="1" max="65535">
+      <label class="check"><input type="checkbox" name="noCascade"> Без каскада через главный сервер</label>
+      <label class="check"><input type="checkbox" name="noDirect"> Не выдавать прямое подключение</label>
+      <label class="f" for="n_paddr">Адрес панели для главного сервера, если отличается</label>
+      <input type="text" id="n_paddr" name="panelAddress">
+      <label class="check"><input type="checkbox" name="private"> Сервер в частной сети</label>
+    </details>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Добавить и настроить</button></div>
+</form></dialog>
+
+<dialog id="dlgUser"><form id="userForm">
+  <div class="dlg-h"><h2>Новый пользователь</h2><p>Получит все подключения одной ссылкой.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="u_name">Имя</label>
+    <input type="text" id="u_name" name="name" required pattern="[\p{L}\p{N}._@\-]+" placeholder="Например, Аня-phone" title="Буквы, цифры, точка и дефис — без пробелов">
+    <div class="hint">Буквы (можно кириллицей), цифры, точка, дефис — без пробелов.</div>
+    <div class="grid2" style="margin-top:12px">
+      <div><label class="f" for="u_term">Доступ</label>
+        <select id="u_term"><option value="0">без срока</option><option value="1">на 1 месяц</option><option value="3">на 3 месяца</option><option value="12">на 1 год</option></select></div>
+      <div><label class="f" for="u_comment">Комментарий</label><input type="text" id="u_comment" name="comment" maxlength="200" placeholder="Например: телефон мамы"></div>
+    </div>
+    <div class="hint">Срок можно продлить потом в карточке пользователя; Happ заранее напомнит об окончании.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Создать</button></div>
+</form></dialog>
+
+<dialog id="dlgAccess"><form id="accessForm">
+  <div class="dlg-h"><h2 id="accessTitle">Доступ к серверу</h2><p>После сохранения сервис сразу подключится к серверу и продолжит настройку.</p></div>
+  <div class="dlg-b">
+    <input type="hidden" name="name">
+    <label class="f" for="a_host">IP-адрес или домен</label>
+    <input type="text" id="a_host" name="host" required>
+    <div data-ssh></div>
+    <div class="hint hidden" id="accessKeep">Пароль уже сохранён — оставьте поле пустым, чтобы не менять его.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить и подключиться</button></div>
+</form></dialog>
+
+<dialog id="dlgDomain"><form id="domainForm">
+  <div class="dlg-h"><h2>Домен для подписок</h2><p>Сначала у регистратора направьте A-запись домена на <b id="domainIp"></b> — обновление расходится до часа.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="d_domain">Домен</label>
+    <input type="text" id="d_domain" name="domain" required placeholder="sub.example.com">
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Проверить DNS и выпустить сертификат</button></div>
+</form></dialog>
+
+<dialog id="dlgAddr"><form id="addrForm">
+  <div class="dlg-h"><h2>Адреса подключений через главный сервер</h2><p>Какой домен стоит в ссылках подписки у подключений через главный сервер.
+    Переключается хостами 3x-ui: сами подключения и их ключи не меняются, пользователям достаточно обновить подписку.</p></div>
+  <div class="dlg-b">
+    <div class="roles">
+      <label class="role"><input type="radio" name="mode" value="main"><span><b>Основной домен</b><span id="addrMain"></span> — как обычно.</span></label>
+      <label class="role"><input type="radio" name="mode" value="both"><span><b>Основной и резервный</b>
+        У каждого подключения две ссылки: «· основной» и «· резерв». Удобно заранее, на случай блокировки.</span></label>
+      <label class="role"><input type="radio" name="mode" value="reserve"><span><b>Только резервный</b><span id="addrReserve"></span> — если основной домен заблокировали.</span></label>
+    </div>
+    <div class="hint">Подключения напрямую к зарубежным серверам это не затрагивает. Сама ссылка на подписку по-прежнему открывается по основному домену — резервную копирует кнопка «Резерв» у пользователя.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Применить</button></div>
+</form></dialog>
+
+<dialog id="dlgSupport"><form id="supportForm">
+  <div class="dlg-h"><h2>Поддержка</h2><p>Куда пользователям писать, если что-то не работает. В Happ появится кнопка «Поддержка»;
+    ссылку получат и приглашение, и страница подписки.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="support_url">Telegram или ссылка</label>
+    <input type="text" id="support_url" name="url" maxlength="200" placeholder="@ваш_ник или https://…">
+    <div class="hint">@имя в Telegram превратится в ссылку t.me. Пустое поле — убрать. Панель 3x-ui при сохранении перезапустится на несколько секунд.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgTelegram" class="wide"><div class="dlg">
+  <div class="dlg-h"><h2>Уведомления в Telegram</h2><p>Сообщения о сбоях серверов и каскадов, отчёт и напоминания о сроках пользователей.
+    Их отправляет бот на главном сервере — круглосуточно, даже когда этот компьютер выключен. В Telegram он ходит через каскады (из России Telegram заблокирован).
+    Пока приложение запущено, через того же бота оно сообщает и о своём: что починило само (WARP, маскировка), об оплате серверов и о несделанном бэкапе.</p></div>
+  <form id="tgConnectForm" class="hidden">
+    <div class="dlg-b">
+      <ol class="steps">
+        <li>В Telegram откройте <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, отправьте <code>/newbot</code>,
+          придумайте боту название и имя (должно заканчиваться на «bot»).</li>
+        <li>BotFather пришлёт токен вида <code>1234567890:AAH…</code> — скопируйте его целиком и вставьте сюда.</li>
+      </ol>
+      <label class="f" for="tg_token">Токен бота</label>
+      <input type="password" id="tg_token" name="token" required autocomplete="off" spellcheck="false" placeholder="1234567890:AAH…">
+      <div class="hint">Токен хранится на главном сервере и в этом приложении, наружу не передаётся. Панель 3x-ui перезапустится на несколько секунд.</div>
+      <div class="formerr" role="alert"></div>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Подключить бота</button></div>
+  </form>
+  <form id="tgForm" class="hidden">
+    <div class="dlg-b">
+      <div class="rows domrows" id="tgRows"></div>
+      <div id="tgNeedId" class="callout hidden"></div>
+      <label class="f" for="tg_chat">Telegram ID — кому писать</label>
+      <input type="text" id="tg_chat" name="chat_id" spellcheck="false" placeholder="Например: 123456789">
+      <div class="hint">Отправьте боту <code>/id</code> — он ответит числом. Несколько получателей — через запятую; группа — число, начинающееся с −100 (добавьте бота в группу).</div>
+      <label class="f">Сообщать</label>
+      <label class="check"><input type="checkbox" name="ev" value="servers"> Сервер пропал или вернулся, сбой Xray на главном</label>
+      <label class="check"><input type="checkbox" name="ev" value="cascades"> Каскад или WARP перестал работать — и когда заработал снова</label>
+      <label class="check"><input type="checkbox" name="ev" value="load"> Главный сервер перегружен (процессор или память больше 80 %)</label>
+      <label class="check"><input type="checkbox" name="ev" value="logins"> Вход в панель 3x-ui главного сервера</label>
+      <div class="grid2">
+        <div><label class="f" for="tg_report">Отчёт о серверах и пользователях</label>
+          <select id="tg_report" name="report"><option value="daily">каждый день</option><option value="weekly">раз в неделю</option></select></div>
+        <div><label class="f">&nbsp;</label><label class="check"><input type="checkbox" name="backup"> С бэкапом базы главного сервера</label></div>
+        <div><label class="f" for="tg_expire">Предупреждать о конце срока, дней до</label><input type="number" id="tg_expire" name="expire_days" min="0" max="60"></div>
+        <div><label class="f" for="tg_traffic">…и об остатке трафика, ГБ</label><input type="number" id="tg_traffic" name="traffic_gb" min="0" max="10000"></div>
+      </div>
+      <div class="hint">0 — не предупреждать. Список тех, у кого скоро закончится срок или трафик, приходит в отчёте.</div>
+      <div class="formerr" role="alert"></div>
+    </div>
+    <div class="dlg-f"><button type="button" class="btn danger" id="tgOff">Отключить</button><button type="button" class="btn" id="tgTest">Отправить проверку</button>
+      <div class="spacer"></div><button type="button" class="btn" data-close>Закрыть</button><button class="btn primary" type="submit">Сохранить</button></div>
+  </form>
+</div></dialog>
+
+<dialog id="dlgGroups" class="wide"><form id="groupsForm">
+  <div class="dlg-h"><h2>Группы пользователей</h2><p>Например, «Семья» — все серверы, «Друзья» — только Германия и 50 ГБ в месяц.
+    Группа решает, какие серверы получают её участники (подключения других серверов пропадут из их подписки),
+    и с какими лимитами начинает новый участник. Группу пользователю выбирают в его карточке.</p></div>
+  <div class="dlg-b">
+    <div id="groupRows" class="rows"></div>
+    <button type="button" class="btn sm" id="groupNew"><svg class="i"><use href="#i-plus"/></svg>Новая группа</button>
+    <div id="groupEdit" class="gedit hidden">
+      <label class="f" for="g_name">Название</label>
+      <input type="text" id="g_name" maxlength="30" placeholder="Например: Друзья">
+      <div class="f">Серверы</div>
+      <div id="g_servers" class="checks"></div>
+      <div class="hint">Ничего не отмечено — все серверы, и новые тоже.</div>
+      <div class="f">Лимиты для нового участника <span class="muted">(подставятся в карточку, их можно поменять)</span></div>
+      <div class="grid2">
+        <div><label class="f" for="g_gb">Трафик, ГБ (0 — без лимита)</label><input type="number" id="g_gb" min="0" step="any" value="0"></div>
+        <div><label class="f" for="g_reset">Сброс трафика</label><select id="g_reset">
+          <option value="never">не сбрасывать</option><option value="monthly">каждый месяц</option>
+          <option value="weekly">каждую неделю</option><option value="daily">каждый день</option></select></div>
+        <div><label class="f" for="g_dev">Устройств (0 — без лимита)</label><input type="number" id="g_dev" min="0" max="1000" value="0"></div>
+        <div><label class="f" for="g_ips">IP одновременно (0 — без лимита)</label><input type="number" id="g_ips" min="0" max="1000" value="0"></div>
+      </div>
+      <div class="gedit-f"><button type="button" class="btn sm" id="groupCancel">Отмена</button><button type="button" class="btn sm primary" id="groupOk">Готово</button></div>
+    </div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgTgProxy"><form id="tgProxyForm">
+  <div class="dlg-h"><h2>Telegram без VPN</h2><p>Прокси для Telegram на главном сервере: пользователь нажимает свою ссылку —
+    Telegram предлагает «Подключить прокси», и дальше работает сам, без Happ и без VPN. Удобно для родственников, которым
+    нужен только Telegram.</p></div>
+  <div class="dlg-b">
+    <ul class="plain">
+      <li>У каждого пользователя своя ссылка — она в его карточке («Telegram без VPN»). Выключили пользователя — его ссылка перестала работать.</li>
+      <li>В Telegram прокси ходит через каскады: из России Telegram заблокирован.</li>
+      <li>Снаружи это обычный HTTPS вашего домена: кто проверит порт, увидит ваш сайт.</li>
+      <li>В подписку Happ прокси не попадает — Happ его не понимает.</li>
+    </ul>
+    <div id="tgProxyState" class="callout"></div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Закрыть</button><button class="btn primary" type="submit" id="tgProxyGo">Включить</button></div>
+</form></dialog>
+
+<dialog id="dlgBilling"><form id="billingForm">
+  <div class="dlg-h"><h2 id="billingTitle">Оплата сервера</h2><p>Чтобы сервер не отключили за неоплату: за неделю до срока он появится в «Требует
+    внимания», а за 7, 3 и 1 день и в последний день придёт сообщение в Telegram (если уведомления подключены).</p></div>
+  <div class="dlg-b">
+    <input type="hidden" name="name">
+    <div class="grid2">
+      <div><label class="f" for="b_until">Оплачен до</label><input type="date" id="b_until" name="paidUntil"></div>
+      <div><label class="f" for="b_months">Одна оплата — на</label><select id="b_months" name="months">
+        <option value="1">1 месяц</option><option value="3">3 месяца</option><option value="6">6 месяцев</option><option value="12">1 год</option></select></div>
+    </div>
+    <label class="f" for="b_note">Заметка</label>
+    <input type="text" id="b_note" name="note" maxlength="60" placeholder="Например: Aeza, 5 € — с карты Тинькофф">
+    <div class="hint">Пустая дата — не напоминать. Это хранится только в настройках приложения, на серверах ничего не меняется.</div>
+    <div id="billingPaidBox" class="callout hidden"></div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" id="billingPaid">Оплачено</button><div class="spacer"></div>
+    <button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgAnnounce"><form id="announceForm">
+  <div class="dlg-h"><h2>Объявление в приложениях</h2><p>Короткое сообщение всем пользователям — Happ, INCY и другие приложения
+    покажут его на экране подписки. Например: «В субботу с 10 до 12 — плановые работы».</p></div>
+  <div class="dlg-b">
+    <label class="f" for="announce_text">Текст</label>
+    <textarea id="announce_text" class="ftext" name="text" rows="3" maxlength="200" placeholder="Например: В субботу с 10 до 12 — плановые работы"></textarea>
+    <div class="hint"><span id="announceCount">0</span> из 200 символов — больше приложения не показывают. Пользователи увидят его после
+      обновления подписки (раз в несколько часов). Пустое поле — убрать объявление. Панель 3x-ui перезапустится на несколько секунд.</div>
+    <div class="hint">О конце подписки напоминать не нужно: Happ сам показывает, сколько дней осталось, за 3 дня до конца
+      и присылает уведомление; кнопка продления ведёт на вашу ссылку поддержки.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgVpnName"><form id="vpnNameForm">
+  <div class="dlg-h"><h2>Название VPN</h2><p>Так подписка будет называться в Happ, INCY и других приложениях — вместо адреса сервера.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="vpn_name">Название</label>
+    <input type="text" id="vpn_name" name="name" maxlength="40" placeholder="Например: Семейный VPN">
+    <div class="hint">Одно название для всех пользователей. Приложения покажут его после следующего обновления подписки.
+      Пустое поле — убрать название. Панель 3x-ui при сохранении перезапустится на несколько секунд.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgDirect" class="wide"><form id="directForm">
+  <div class="dlg-h"><h2>Сайты напрямую, мимо VPN</h2><p>Эти сайты и сети открываются через обычный интернет пользователя, без VPN:
+    так быстрее и с российским адресом. Подходит для игр, банков и сервисов, которым VPN мешает.</p></div>
+  <div class="dlg-b">
+    <div class="rows domrows" id="directNowRows"></div>
+    <label class="f">Наборы</label>
+    <div class="roles" id="directPresets"></div>
+    <button type="button" class="btn sm dsnew" id="dsNew"><svg class="i"><use href="#i-plus"/></svg>Новый набор</button>
+    <label class="f" for="direct_custom">Отдельные сайты и сети <span class="muted">— вне наборов</span></label>
+    <textarea id="direct_custom" class="dlist" rows="4" spellcheck="false" placeholder="example.com&#10;155.133.224.0/21"></textarea>
+    <div class="hint">По одному на строку: сайт (example.com — вместе со всеми его поддоменами) или адрес и сеть (1.2.3.4, 1.2.3.0/24).
+      При сохранении главный сервер перезапустит Xray — связь прервётся на пару секунд. На устройствах список появится после обновления подписки.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgDirectSet"><form id="directSetForm">
+  <div class="dlg-h"><h2 id="dsTitle">Набор</h2><p>Набор включается и выключается целиком — например, «Steam», «Банк», «Работа».</p></div>
+  <div class="dlg-b">
+    <label class="f" for="ds_name">Название</label>
+    <input type="text" id="ds_name" maxlength="40" placeholder="Например: Банк">
+    <label class="f" for="ds_note">Описание <span class="muted">— необязательно</span></label>
+    <input type="text" id="ds_note" maxlength="120" placeholder="Что это и зачем">
+    <label class="f" for="ds_entries">Сайты и сети</label>
+    <textarea id="ds_entries" class="dlist" rows="10" spellcheck="false" placeholder="example.com&#10;155.133.224.0/21"></textarea>
+    <div class="hint"><span id="dsCount"></span> По одному на строку: сайт (вместе со всеми поддоменами) или адрес и сеть.
+      Изменения попадут на серверы после «Сохранить» в окне «Сайты напрямую».</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn danger" id="dsDelete">Удалить набор</button>
+    <button type="button" class="btn" id="dsReset">Вернуть исходный состав</button><div class="spacer"></div>
+    <button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Готово</button></div>
+</form></dialog>
+
+<dialog id="dlgApps"><form id="appsForm">
+  <div class="dlg-h"><h2>Приложения для подписки</h2><p>Какие приложения могут получать подписку пользователей.</p></div>
+  <div class="dlg-b">
+    <div class="roles">
+      <label class="role"><input type="radio" name="apps" value="any"><span><b>Любые приложения</b> — как обычно.</span></label>
+      <label class="role"><input type="radio" name="apps" value="happ_incy"><span><b>Только Happ и INCY</b>
+        Другие приложения вместо серверов получат сообщение «приложение не поддерживается — установите Happ или INCY»,
+        браузер — страницу с тем же текстом.</span></label>
+    </div>
+    <div class="hint">Приложение узнаётся по User-Agent: это отсекает обычные приложения, но не того, кто подделает заголовок.
+      Ссылки на подписку не меняются. В других приложениях при следующем обновлении подписки список серверов заменится этим сообщением.
+      Перед изменением делается бэкап главного сервера.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Применить</button></div>
+</form></dialog>
+
+<dialog id="dlgReserve"><form id="reserveForm">
+  <div class="dlg-h"><h2>Резервный домен</h2><p>Подписки будут открываться и по нему — у каждого пользователя появится резервная ссылка.
+    Если основной домен заблокируют, переключитесь на резервный в этом же меню.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="r_domain">Домен</label>
+    <input type="text" id="r_domain" name="domain" placeholder="reserve.example.com">
+    <div class="hint">Сначала у регистратора добавьте A-запись этого домена на <b id="reserveIp"></b>. Лучше другой регистратор и другая зона, чем у основного.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn danger hidden" id="reserveRemove">Убрать</button><span style="flex:1"></span>
+    <button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Проверить DNS и подключить</button></div>
+</form></dialog>
+
+<dialog id="dlgDomains" class="wide"><div class="dlg">
+  <div class="dlg-h"><h2>Домены и адреса</h2><p>По какому адресу пользователи получают подписку и подключаются через главный сервер.
+    Доступность проверяется с этого компьютера — то есть из вашей сети.</p></div>
+  <div class="dlg-b"><div class="rows domrows" id="domRows"></div><div class="hint" id="domHint"></div></div>
+  <div class="dlg-f"><button type="button" class="btn" id="domCheck"><svg class="i"><use href="#i-refresh"/></svg>Проверить ещё раз</button><div class="spacer"></div><button type="button" class="btn" data-close>Закрыть</button></div>
+</div></dialog>
+
+<dialog id="dlgAppExport"><form id="appExportForm">
+  <div class="dlg-h"><h2>Копия приложения</h2><p>В файл попадут настройки, SSH-пароли, ключи доступа к панелям и бэкапы главного сервера.
+    Файл шифруется паролем — без него его не открыть, восстановить пароль нельзя.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="x_pass">Пароль копии</label><input type="password" id="x_pass" name="password" minlength="8" required autocomplete="new-password">
+    <label class="f" for="x_pass2">Ещё раз</label><input type="password" id="x_pass2" name="password2" minlength="8" required autocomplete="new-password">
+    <div class="hint">Не короче 8 символов. Храните файл и пароль раздельно.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить файл</button></div>
+</form></dialog>
+
+<dialog id="dlgAppImport"><form id="appImportForm">
+  <div class="dlg-h"><h2>Восстановить из копии</h2><p>Файл .xfleet, сохранённый в xui-fleet на этом или другом компьютере.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="i_file">Файл копии</label><input type="file" id="i_file" accept=".xfleet" required>
+    <label class="f" for="i_pass">Пароль копии</label><input type="password" id="i_pass" name="password" required autocomplete="off">
+    <div class="tpl hidden" id="importInfo"></div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit" id="importGo">Проверить</button></div>
+</form></dialog>
+
+<dialog id="dlgRole"><form id="roleForm">
+  <div class="dlg-h"><h2>Главный сервер</h2><p>Что он делает для пользователей. Подписки и управление всегда идут через него.</p></div>
+  <div class="dlg-b">
+    <label class="check"><input type="checkbox" name="vpn"> <span><b>Сам VPN-сервер</b> — пользователи подключаются к нему, интернет выходит с него</span></label>
+    <label class="check"><input type="checkbox" name="cascades"> <span><b>Каскады</b> — подключения через этот сервер ведут на зарубежные серверы</span></label>
+    <label class="check" id="roleWarpRow"><input type="checkbox" name="warp"> <span><b>WARP с этого сервера</b> — отдельное подключение: пользователи
+      подключаются к этому серверу, а в интернет выходят через Cloudflare WARP прямо с него (сайты видят адрес Cloudflare)</span></label>
+    <div id="roleOwn">
+      <div class="grid2">
+        <div><label class="f" for="o_label">Название в приложениях</label><input type="text" id="o_label" name="label" placeholder="по стране"></div>
+        <div><label class="f" for="o_flag">Флаг</label><select id="o_flag" name="flag" data-flags></select></div>
+      </div>
+      <div class="group-title" style="margin-top:16px">Свои подключения в подписке</div>
+      <label class="check"><input type="checkbox" name="show_xhttp"> XHTTP</label>
+      <label class="check"><input type="checkbox" name="show_hy2"> Hysteria2</label>
+      <label class="check"><input type="checkbox" name="show_direct"> TCP</label>
+      <label class="check"><input type="checkbox" name="show_warp"> WARP</label>
+    </div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить и применить</button></div>
+</form></dialog>
+
+<dialog id="dlgSync"><form id="syncForm">
+  <div class="dlg-h"><h2>Синхронизация между компьютерами</h2><p>Данные приложения (серверы, пользователи, доступы) будут храниться на выбранном сервере
+    в зашифрованном виде и сами обновляться на всех ваших компьютерах.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="sy_server">Где хранить</label><select id="sy_server" name="server"></select>
+    <div class="hint">Главный сервер — проще всего. Зарубежный сервер надёжнее: если главный заблокируют, данные и его бэкапы останутся доступны.</div>
+    <label class="f" for="sy_pass">Пароль синхронизации</label><input type="password" id="sy_pass" name="password" minlength="8" required autocomplete="new-password">
+    <label class="f" for="sy_pass2">Ещё раз</label><input type="password" id="sy_pass2" name="password2" minlength="8" required autocomplete="new-password">
+    <div class="hint">Его нужно будет один раз ввести на каждом компьютере. Восстановить пароль нельзя.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Включить</button></div>
+</form></dialog>
+
+<dialog id="dlgJoin"><form id="joinForm">
+  <div class="dlg-h"><h2>Подключить этот компьютер</h2><p>Если синхронизация уже включена на другом компьютере — укажите сервер, где хранятся данные, и пароль синхронизации.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="j_host">Адрес сервера</label><input type="text" id="j_host" name="host" required placeholder="IP главного сервера">
+    <div data-ssh></div>
+    <label class="f" for="j_pass">Пароль синхронизации</label><input type="password" id="j_pass" name="password" required autocomplete="off">
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Подключить</button></div>
+</form></dialog>
+
+<dialog id="dlgVersions" class="wide"><div class="dlg">
+  <div class="dlg-h"><h2>Версии приложения</h2><p>Новая версия предлагается в шапке, а ставится сама, только если включено «Обновлять автоматически». Здесь можно поставить конкретную версию, в том числе пререлиз, или вернуться на предыдущую.</p></div>
+  <div class="dlg-b">
+    <div class="vsum" id="verSummary"></div>
+    <div id="verBanner"></div>
+    <label class="check" style="margin:6px 0 2px"><input type="checkbox" id="verAuto"> Обновлять автоматически
+      <span class="muted small">— иначе новая версия только предлагается</span></label>
+    <div class="vchan"><span class="muted small">Какие версии предлагать:</span>
+      <div class="seg" role="group" aria-label="Канал обновлений">
+        <button type="button" data-chan="stable" aria-pressed="true">Только стабильные</button>
+        <button type="button" data-chan="prerelease" aria-pressed="false">Включая пререлизы</button>
+      </div></div>
+    <div class="err" id="verErr"></div>
+    <div class="vlist" id="verList"><div class="empty"><span class="spin"></span> Загружаю список с GitHub…</div></div>
+  </div>
+  <div class="dlg-f"><a class="btn ghost" id="verGitHub" target="_blank" rel="noopener" style="margin-right:auto">Все релизы на GitHub</a>
+    <button type="button" class="btn" id="verRefresh">Обновить список</button><button type="button" class="btn primary" data-close>Готово</button></div>
+</div></dialog>
+
+<dialog id="dlgLabel"><form id="labelForm">
+  <div class="dlg-h"><h2 id="labelTitle">Название сервера</h2><p id="labelPreview"></p></div>
+  <div class="dlg-b">
+    <input type="hidden" name="name">
+    <div class="grid2">
+      <div><label class="f" for="l_label">Название</label><input type="text" id="l_label" name="label" placeholder="по стране"></div>
+      <div><label class="f" for="l_flag">Флаг</label><select id="l_flag" name="flag" data-flags></select></div>
+    </div>
+    <div class="group-title" style="margin-top:20px">Показывать в подписке</div>
+    <div class="hint" style="margin-top:2px">Снятая галочка убирает подключение у пользователей; на сервере оно продолжает работать.</div>
+    <div class="grid2" style="margin-top:6px">
+      <div>
+        <div class="group-title">Через главный сервер</div>
+        <label class="check"><input type="checkbox" name="show_cascade_xhttp"> XHTTP</label>
+        <label class="check"><input type="checkbox" name="show_cascade_hy2"> Hysteria2</label>
+        <label class="check"><input type="checkbox" name="show_cascade"> TCP</label>
+        <label class="check"><input type="checkbox" name="show_cascade_warp"> → WARP</label>
+      </div>
+      <div>
+        <div class="group-title">Напрямую</div>
+        <label class="check"><input type="checkbox" name="show_xhttp"> XHTTP</label>
+        <label class="check"><input type="checkbox" name="show_hy2"> Hysteria2</label>
+        <label class="check"><input type="checkbox" name="show_direct"> TCP</label>
+        <label class="check"><input type="checkbox" name="show_warp"> WARP</label>
+      </div>
+    </div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgMigrate"><form id="migrateForm">
+  <div class="dlg-h"><h2>Перенос главного сервера</h2><p>На новый сервер ставится 3x-ui и восстанавливается всё из бэкапа: клиенты с прежними ключами, подписки, ноды, каскады.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="m_host">IP нового сервера</label>
+    <input type="text" id="m_host" name="host" required placeholder="203.0.113.50">
+    <div data-ssh></div>
+    <label class="f" for="m_backup">Из какого бэкапа</label>
+    <select id="m_backup" name="backup"></select>
+    <div class="hint">После переноса направьте домен подписки на новый IP — подсказка будет в журнале.</div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn danger" type="submit">Перенести</button></div>
+</form></dialog>
+
+<dialog id="dlgProfile"><form id="profileForm">
+  <div class="dlg-h"><h2 id="profileDlgTitle">Новый профиль</h2><p id="profileDlgText">Отдельный набор серверов со своими доступами, бэкапами и синхронизацией. Текущий профиль останется как есть — между ними можно переключаться в шапке.</p></div>
+  <div class="dlg-b">
+    <label class="f" for="p_name">Название</label><input type="text" id="p_name" name="name" maxlength="40" required placeholder="Например: Клиенты · Европа" autocomplete="off">
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit" id="profileDlgGo">Создать</button></div>
+</form></dialog>
+
+<dialog id="dlgLogout"><form id="logoutForm">
+  <div class="dlg-h"><h2 id="logoutTitle"></h2><p id="logoutLead"></p></div>
+  <div class="dlg-b">
+    <div class="tpl"><b>Удаляется с этого компьютера</b><ul class="plain" id="logoutGone"></ul></div>
+    <div class="tpl"><b>Не меняется</b><ul class="plain"><li>серверы, панели 3x-ui, пользователи и их подписки</li><li>копия на сервере синхронизации — другие компьютеры продолжат работать</li><li>ваши SSH-ключи и сама программа</li></ul></div>
+    <div class="vbanner" id="logoutExportBox"><span class="grow">Вернуться к этим серверам позже проще всего из копии приложения: она хранит настройки, доступы и бэкапы под вашим паролем.</span><button type="button" class="btn sm" id="logoutExport">Сохранить копию…</button></div>
+    <label class="f" for="lo_confirm" id="logoutAsk"></label><input type="text" id="lo_confirm" name="confirm" required autocomplete="off" spellcheck="false">
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn danger" type="submit" id="logoutGo" disabled></button></div>
+</form></dialog>
+
+<dialog id="dlgUserInfo" class="wide"><div class="dlg">
+  <div class="dlg-h"><h2 id="uiName"></h2><p id="uiLead"></p></div>
+  <div class="dlg-b" id="uiBody"></div>
+  <div class="dlg-f"><button type="button" class="btn" id="uiRefresh"><svg class="i"><use href="#i-refresh"/></svg>Обновить</button><div class="spacer"></div><button type="button" class="btn" data-close>Закрыть</button></div>
+</div></dialog>
+
+<dialog id="dlgRemove"><form id="removeForm">
+  <div class="dlg-h"><h2 id="rmTitle"></h2><p id="rmLead"></p></div>
+  <div class="dlg-b">
+    <label class="choice"><input type="radio" name="purge" value="" checked><span><b>Только из xui-fleet</b><small id="rmSoft"></small></span></label>
+    <label class="choice danger"><input type="radio" name="purge" value="1"><span><b>Полностью, вместе с 3x-ui</b><small id="rmHard"></small></span></label>
+    <div id="rmMasterOpts" class="hidden">
+      <label class="check"><input type="checkbox" name="purgeNodes" id="rmNodes"> <span id="rmNodesText"></span></label>
+      <label class="check hidden" id="rmSyncBox"><input type="checkbox" name="syncData"> <span>Удалить и копию синхронизации на сервере — другие компьютеры её потеряют</span></label>
+      <label class="f" for="rm_confirm" id="rmAsk"></label><input type="text" id="rm_confirm" name="confirm" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="tpl" id="rmNote"></div>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn danger" type="submit" id="rmGo">Удалить</button></div>
+</form></dialog>
+
+<dialog id="dlgInbound"><form id="inboundForm">
+  <div class="dlg-h"><h2 id="ibTitle">Входящее</h2><p id="ibLead"></p></div>
+  <div class="dlg-b">
+    <label class="f" for="ib_remark">Название (видно в приложении)</label><input type="text" id="ib_remark" name="remark" maxlength="100">
+    <div class="hint hidden" id="ibRemarkHint">Название подключений xui-fleet берётся из названия сервера: «⋯» сервера → «Название и подключения».</div>
+    <label class="f" for="ib_port">Порт</label><input type="number" id="ib_port" name="port" min="1" max="65535" required>
+    <div class="hint" id="ibPortHint"></div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" name="enabled"> <span>Включено</span></label>
+    <div class="formerr" role="alert"></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button class="btn primary" type="submit">Сохранить</button></div>
+</form></dialog>
+
+<dialog id="dlgWarp" class="wide"><div class="dlg">
+  <div class="dlg-h"><h2>Как работает WARP</h2><p>Это второй выход в интернет с вашего зарубежного сервера — через сеть Cloudflare.</p></div>
+  <div class="dlg-b">
+    <div class="warpflow">
+      <div class="row"><span class="lbl">Обычное подключение — сайты видят адрес вашего сервера</span>
+        <span class="hop">телефон</span><span class="arr">→</span><span class="hop">главный (если каскад)</span><span class="arr">→</span>
+        <span class="hop">зарубежный сервер</span><span class="arr">→</span><span class="hop">сайт видит адрес сервера</span></div>
+      <div class="row"><span class="lbl">Подключение с «WARP» в названии — сайты видят адрес Cloudflare</span>
+        <span class="hop">телефон</span><span class="arr">→</span><span class="hop">главный (если каскад)</span><span class="arr">→</span>
+        <span class="hop">зарубежный сервер</span><span class="arr">→</span><span class="hop w">☁ Cloudflare WARP</span><span class="arr">→</span><span class="hop">сайт видит адрес Cloudflare</span></div>
+    </div>
+    <ul class="plain">
+      <li><b>Зачем.</b> Некоторые сервисы не пускают адреса дата-центров и VPN: ChatGPT, стриминги, часть банков, Google с бесконечной капчей. Адреса Cloudflare они обычно принимают.</li>
+      <li><b>Где в подписке.</b> Подключения «UK · WARP» и «UK · через … → WARP» (вместо … — название главного сервера) (так же для других стран). Страна выхода остаётся той же.</li>
+      <li><b>Цена.</b> Чуть выше задержка (обычно +10–40 мс), скорость зависит от Cloudflare. Для всего остального берите обычные подключения.</li>
+      <li><b>Как это устроено.</b> Сервер сам регистрируется в бесплатном WARP и отправляет туда только трафик этих подключений. Ничего настраивать не нужно.</li>
+    </ul>
+  </div>
+  <div class="dlg-f"><div class="spacer"></div><button type="button" class="btn" data-close>Понятно</button></div>
+</div></dialog>
+
+<dialog id="dlgCmd" class="palette" aria-label="Быстрый поиск"><div class="dlg">
+  <label class="pal-in"><svg class="i"><use href="#i-search"/></svg><input id="palInput" type="text" autocomplete="off" spellcheck="false"
+    placeholder="Пользователь, сервер или действие — например «катя» или «бэкап»"></label>
+  <div class="pal-list" id="palList" role="listbox"></div>
+  <div class="pal-f"><span><kbd>↑</kbd><kbd>↓</kbd> выбрать</span><span><kbd>Enter</kbd> выполнить</span><span><kbd>Esc</kbd> закрыть</span></div>
+</div></dialog>
+
+<dialog id="dlgRoute" class="wide"><div class="dlg">
+  <div class="dlg-h"><h2 id="rtTitle"></h2><p id="rtLead"></p></div>
+  <div class="dlg-b">
+    <div class="seg" role="group" aria-label="Период" style="margin-bottom:12px">
+      <button type="button" data-rthours="24" aria-pressed="true">24 часа</button>
+      <button type="button" data-rthours="168" aria-pressed="false">7 дней</button>
+    </div>
+    <div class="tiles" id="rtTiles"></div>
+    <div class="sect"><h3>Задержка главный → сервер, мс</h3><div id="rtChart"></div>
+      <div class="hint">Красные полосы — маршрут не отвечал. Замеры делает главный сервер — это задержка из его сети.</div></div>
+  </div>
+  <div class="dlg-f"><button type="button" class="btn" id="rtCard">Показать карточку</button><div class="spacer"></div><button type="button" class="btn" data-close>Закрыть</button></div>
+</div></dialog>
+<div class="charttip hidden" id="chartTip" role="tooltip"></div>
+
+<dialog id="dlgInvite"><div class="dlg">
+  <div class="dlg-h"><h2 id="invTitle"></h2><p>Отправьте человеку приглашение: в нём ссылка и что с ней делать. Ссылка личная — у каждого своя.</p></div>
+  <div class="dlg-b"><pre class="invite" id="invText"></pre></div>
+  <div class="dlg-f"><button type="button" class="btn" id="invLink">Только ссылку</button><div class="spacer"></div>
+    <button type="button" class="btn" data-close>Готово</button><button type="button" class="btn primary" id="invCopy">Скопировать приглашение</button></div>
+</div></dialog>
+
+<dialog id="dlgConfirm"><div class="dlg">
+  <div class="dlg-h"><h2 id="confirmTitle"></h2><p id="confirmText"></p></div>
+  <div class="dlg-b"></div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>Отмена</button><button type="button" class="btn primary" id="confirmYes">Продолжить</button></div>
+</div></dialog>
+
+<template id="sshTpl">
+  <div class="grid2">
+    <div><label class="f">Пользователь SSH</label><input type="text" name="sshUser" value="root"></div>
+    <div><label class="f">Порт SSH</label><input type="number" name="sshPort" value="22" min="1" max="65535"></div>
+  </div>
+  <label class="f">Способ входа</label>
+  <div class="seg" role="group" data-auth>
+    <button type="button" data-v="password" aria-pressed="true">Пароль</button>
+    <button type="button" data-v="key" aria-pressed="false">SSH-ключ</button>
+  </div>
+  <input type="hidden" name="sshAuth" value="password">
+  <div data-key class="hidden"><label class="f">Путь к приватному ключу</label><input type="text" name="sshKey" value="~/.ssh/id_ed25519"></div>
+  <div data-password><label class="f">Пароль</label><input type="password" name="sshPassword" autocomplete="off">
+    <div class="hint">Хранится только на этом компьютере.</div></div>
+</template>
+
+<script src="core.js"></script>
+<script src="servers.js"></script>
+<script src="users.js"></script>
+<script src="backups.js"></script>
+<script src="job.js"></script>
+<script src="data.js"></script>
+<script src="userinfo.js"></script>
+<script src="inbounds.js"></script>
+<script src="stats.js"></script>
+<script src="manage.js"></script>
+<script src="app.js"></script>
+<script src="palette.js"></script>
+</body>
+</html>

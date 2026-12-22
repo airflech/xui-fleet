@@ -2,3 +2,5 @@
 *.ps1     -text
 *.sh      text eol=lf
 *.command text eol=lf
+crates/core/assets/** text eol=lf
+ui/** text=auto eol=lf

@@ -1,124 +1,245 @@
-name: tests and release
+name: Release
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
-  pull_request:
+  # Rebuild installers for a release that exists, e.g. after a failed build.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v1.0.0
+        required: true
+      platform:
+        description: Which installers to rebuild
+        type: choice
+        options: [all, macos, windows, linux]
+        default: all
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    # Official Python images: 3.9 is what a Mac ships with, 3.12 is current.
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ["python:3.9-slim", "python:3.12-slim"]
-    container: ${{ matrix.image }}
-    steps:
-      - uses: actions/checkout@v7
-      - run: pip install --root-user-action=ignore -q -e ".[dev]"
-      - run: python -m pytest -q
-
-  ui:
-    # The page in a real browser (Chromium): every script loads, tabs and dialogs open without errors.
-    runs-on: ubuntu-latest
-    container: python:3.12
-    steps:
-      - uses: actions/checkout@v7
-      - run: pip install --root-user-action=ignore -q -e ".[dev]" playwright
-      - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q tests/test_ui_smoke.py
-
-  pdf:
-    # The same Markdown as the site, printed by Chromium: docs/ → xui-fleet-docs-<version>.pdf. Runs alongside the
-    # tests, in the Debian-based python image: there Chromium's system packages take seconds, while on the bare
-    # Ubuntu runner apt fetched them for six minutes. On main it only checks that the PDF still builds.
+  release-please:
+    name: Release PR
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    container: python:3.12
-    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
+      pr-branch: ${{ steps.rp.outputs.pr && fromJSON(steps.rp.outputs.pr).headBranchName }}
     steps:
-      - uses: actions/checkout@v7
-      - run: pip install --root-user-action=ignore -q -e ".[docs]"
-      - run: python -m playwright install --with-deps chromium
-      - name: Build the PDF
-        run: |
-          v=${GITHUB_REF_NAME#v}
-          python scripts/build_docs_pdf.py --out "dist/xui-fleet-docs-$v.pdf" --version "$v"
-      - if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v7
+      - id: rp
+        uses: googleapis/release-please-action@v5
         with:
-          name: docs-pdf
-          path: dist/*.pdf
-          retention-days: 1
+          # A personal or app token lets CI run on the release PR; GITHUB_TOKEN
+          # works but GitHub does not start workflows for PRs it opens.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      # The app looks at the latest release. A pre-release is never
+      # the latest, so people stay on the previous one until the build is done.
+      - name: Hold the release until its installers are built
+        if: steps.rp.outputs.release_created
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.rp.outputs.tag_name }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease
 
-  release:
-    # A tag v1.2.3 publishes the installer for that version; the app updates itself from here.
-    # The PDF may fail: the release goes out without it, but only after the tests passed.
-    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.test.result == 'success' && needs.ui.result == 'success'
-    needs: [test, ui, pdf]
+  # release-please bumps the version in Cargo.toml but not in Cargo.lock.
+  sync-lockfile:
+    name: Sync Cargo.lock in release PR
+    needs: release-please
+    if: needs.release-please.outputs.pr-branch
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - name: The tag must match the version in the code
-        # v0.3.0 is a release, v0.3.0-beta.1 / -rc.1 a prerelease; pyproject holds the same in PEP 440 (0.3.0b1).
+          ref: ${{ needs.release-please.outputs.pr-branch }}
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo update --workspace
+      - name: Commit if changed
         run: |
-          pip install -q packaging
-          python3 - <<'PY'
-          import os, re
-          from packaging.version import Version
-          tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
-          code = re.search(r'^__version__ = "([^"]+)"', open("src/xui_fleet/__init__.py").read(), re.M).group(1)
-          proj = re.search(r'^version = "([^"]+)"', open("pyproject.toml").read(), re.M).group(1)
-          print(f"tag={tag} code={code} pyproject={proj}")
-          assert tag == code, "версия в коде не совпадает с тегом"
-          assert Version(tag) == Version(proj), "версия в pyproject.toml не совпадает с тегом"
-          PY
-      - name: Build the installer archive
+          if ! git diff --quiet Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "chore: sync Cargo.lock with release version"
+            git push
+          fi
+
+  # Which tag and platforms to build: a fresh release builds everything.
+  plan:
+    name: Plan
+    needs: release-please
+    if: always() && (needs.release-please.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
         run: |
-          v=${GITHUB_REF_NAME#v}
-          mkdir -p dist/xui-fleet
-          cp -r launcher.py pyproject.toml README.md fleet.example.yaml scripts src "Запустить xui-fleet.bat" "Запустить xui-fleet.command" "Запустить xui-fleet.sh" dist/xui-fleet/
-          find dist -name __pycache__ -prune -exec rm -rf {} +
-          chmod +x "dist/xui-fleet/Запустить xui-fleet.command" "dist/xui-fleet/Запустить xui-fleet.sh" dist/xui-fleet/scripts/start-unix.sh
-          (cd dist && zip -qr "xui-fleet-$v.zip" xui-fleet && sha256sum "xui-fleet-$v.zip" > "xui-fleet-$v.zip.sha256")
-      - name: The documentation PDF, built alongside the tests
-        # Never holds the release back: the app updates from the zip, the PDF is a bonus.
-        uses: actions/download-artifact@v8
-        continue-on-error: true
+          all='[
+            {"key":"macos","name":"macOS (universal)","os":"macos-latest","args":"--target universal-apple-darwin","targets":"aarch64-apple-darwin,x86_64-apple-darwin"},
+            {"key":"windows","name":"Windows","os":"windows-latest","args":"","targets":""},
+            {"key":"linux","name":"Linux","os":"ubuntu-22.04","args":"","targets":""}
+          ]'
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c --arg p "$PLATFORM" '{include: [.[] | select($p == "all" or .key == $p)]}' <<< "$all")" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: plan
+    if: always() && needs.plan.result == 'success'
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: docs-pdf
-          path: dist
-      - name: Publish the release
+          ref: ${{ needs.plan.outputs.tag }}
+      # Without the public key no installed copy could ever update.
+      - name: The update key must be set
+        shell: bash
+        run: test -n "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)"
+      - uses: ./.github/actions/setup
+        with:
+          rust-targets: ${{ matrix.targets }}
+      # Tauri tries to sign when APPLE_CERTIFICATE is set at all, even empty,
+      # so the Apple variables are exported only when the secrets exist.
+      - name: Enable macOS code signing if configured
+        if: runner.os == 'macOS'
         env:
-          GH_TOKEN: ${{ github.token }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          v=${GITHUB_REF_NAME#v}
-          pre=""
-          case "$v" in *-*) pre="--prerelease" ;; esac
-          # The notes are the commit messages since the previous version: there are no pull requests here,
-          # so --generate-notes would leave nothing but a "Full Changelog" link.
-          python3 scripts/release_notes.py "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" > notes.md
-          docs=""
-          [ -f "dist/xui-fleet-docs-$v.pdf" ] && docs="dist/xui-fleet-docs-$v.pdf"
-          gh release create "$GITHUB_REF_NAME" "dist/xui-fleet-$v.zip" "dist/xui-fleet-$v.zip.sha256" $docs \
-            --title "xui-fleet $v" $pre --notes-file notes.md
-      - name: Fill in the notes of earlier releases that have none
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
-            [ "$tag" = "$GITHUB_REF_NAME" ] && continue
-            if ! gh release view "$tag" --json body --jq .body | grep -q '^## Что нового'; then
-              python3 scripts/release_notes.py "$tag" "$GITHUB_REPOSITORY" > "notes-$tag.md"
-              gh release edit "$tag" --notes-file "notes-$tag.md" && echo "notes added: $tag"
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "No Apple certificate: building unsigned."
+            exit 0
+          fi
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              delimiter="EOF_$(openssl rand -hex 8)"
+              printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "${!name}" "$delimiter" >> "$GITHUB_ENV"
             fi
           done
+      - uses: tauri-apps/tauri-action@v1
+        id: tauri
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs updates; the app accepts only updates signed with this key.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ needs.plan.outputs.tag }}
+          args: ${{ matrix.args }}
+      # The command line is a file of its own: people who only need the window do not get it.
+      - name: Command line
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          KEY: ${{ matrix.key }}
+        run: |
+          mkdir -p dist
+          file="dist/xui-fleet-cli_${TAG#v}_$KEY"
+          case "$KEY" in
+            macos)
+              for t in aarch64-apple-darwin x86_64-apple-darwin; do
+                cargo build --release --locked -p xui-fleet-cli --target "$t"
+              done
+              lipo -create -output xui-fleet target/{aarch64,x86_64}-apple-darwin/release/xui-fleet
+              tar -czf "$file.tar.gz" xui-fleet
+              ;;
+            linux)
+              cargo build --release --locked -p xui-fleet-cli
+              tar -czf "$file.tar.gz" -C target/release xui-fleet
+              ;;
+            windows)
+              cargo build --release --locked -p xui-fleet-cli
+              cp target/release/xui-fleet.exe "$file.exe"
+              ;;
+          esac
+          gh release upload "$TAG" dist/* --clobber
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), ',') }},dist/*
+
+  # Held releases become the latest once every system can update to them.
+  publish:
+    name: Publish
+    needs: [plan, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - run: |
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)" != true ]; then
+            echo "$TAG is already published."
+            exit 0
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p latest.json
+          missing=$(jq -r '["darwin-aarch64","darwin-x86_64","windows-x86_64","linux-x86_64"] - (.platforms | keys) | join(", ")' latest.json)
+          if [ -n "$missing" ]; then
+            echo "::error::$TAG has no update for: $missing. Rebuild it, see docs/RELEASING.md."
+            exit 1
+          fi
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
+
+  # The documentation as one file. A bonus: the release does not wait for it.
+  docs-pdf:
+    name: Documentation PDF
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    container: python:3.12
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install --root-user-action=ignore -q -r scripts/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/build_docs_pdf.py --out "xui-fleet-docs-${TAG#v}.pdf" --version "${TAG#v}"
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          file="xui-fleet-docs-${TAG#v}.pdf"
+          id=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | python -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/pdf" --data-binary "@$file" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$file" > /dev/null
+
+  sbom:
+    name: SBOM
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: anchore/sbom-action@v0
+        with:
+          format: cyclonedx-json
+          artifact-name: xui-fleet-sbom.cdx.json
+          upload-release-assets: true

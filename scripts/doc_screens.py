@@ -5,7 +5,8 @@ list: server addresses, domains, user names, subscription ids, keys, panel paths
 (192.0.2.x / 198.51.100.x / 203.0.113.x — addresses reserved for documentation, example.com names, «Анна», …).
 The list is built at run time from the profile itself and is never written anywhere.
 
-    PYTHONPATH=src python scripts/doc_screens.py --url http://127.0.0.1:8791/?t=… --config путь/fleet.yaml
+    cargo run --example page -- 8791          # the page with the data of the application on this computer
+    python scripts/doc_screens.py --url http://127.0.0.1:8791/ --config путь/fleet.yaml
         [--out docs/assets/screens] [--only servers,users]
 
 Look at every picture before publishing it: the replacement covers what the program knows about, not what someone
@@ -17,10 +18,9 @@ import argparse
 import itertools
 import json
 import re
-import sys
-import time
 from pathlib import Path
 from typing import Callable, Dict, List, Tuple
+from urllib.request import urlopen
 
 NAMES = ["anna", "boris", "vera", "gleb", "dasha", "egor", "zhenya", "ivan", "katya", "lev", "masha", "nikita",
          "olya", "pasha", "rita", "sasha", "tanya", "ulyana", "fedor", "yana", "artem", "polina", "denis", "sonya",
@@ -60,17 +60,25 @@ class Masker:
         return UUID.sub("00000000-0000-4000-8000-000000000000", text)
 
 
-def build_masker(config: Path) -> Masker:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-    from xui_fleet.engine import Fleet
+def build_masker(config: Path, url: str) -> Masker:
+    import yaml
     m = Masker()
-    fleet = Fleet(config, log=lambda _m: None)
-    cfg = fleet.cfg
-    tls = cfg.tls_for(cfg.master)
-    m.add(tls.domain, "sub.example.com")
-    for i, d in enumerate(tls.reserve_domains or [], 1):
+
+    def ask(path: str) -> dict:
+        with urlopen(url.rstrip("/") + path, timeout=120) as r:
+            answer = json.load(r)
+        if answer.get("error"):
+            raise RuntimeError(answer["error"])
+        return answer
+
+    cfg = yaml.safe_load(config.read_text(encoding="utf-8"))
+    state = json.loads((config.parent / ".xui-fleet" / "state.json").read_text(encoding="utf-8")).get("servers") or {}
+    tls = cfg["master"].get("tls") or {}
+    reserve = tls.get("reserve_domains") or []
+    m.add(tls.get("domain"), "sub.example.com")
+    for i, d in enumerate(reserve, 1):
         m.add(d, f"reserve{i if i > 1 else ''}.example.com")
-    for d in (tls.domain, *(tls.reserve_domains or [])):  # bare second-level parts: the brand in a site title
+    for d in (tls.get("domain"), *reserve):  # bare second-level parts: the brand in a site title
         if d and d.count(".") >= 1:
             m.add(d.split(".")[-2], "example")
     # this computer: the user's home folder shows up in paths (backups, logs) — plain and as JSON escapes it
@@ -79,47 +87,35 @@ def build_masker(config: Path) -> Masker:
         m.add(form, "C:\\\\Users\\\\user" if "\\\\" in form else ("C:/Users/user" if "/" in form else "C:\\Users\\user"))
     if len(Path.home().name) >= 4:
         m.add(Path.home().name, "user")
-    vpn = getattr(cfg.clients, "vpn_name", "") or ""
-    m.add(vpn, "Мой VPN")
-    sup = str(getattr(cfg.clients, "support_url", "") or "")
+    clients = cfg.get("clients") or {}
+    m.add(clients.get("vpn_name"), "Мой VPN")
+    sup = str(clients.get("support_url") or "")
     if "t.me/" in sup:
         m.add(sup.split("t.me/")[-1].strip("/@ "), "my_support")
+    for chat in str(((cfg.get("notify") or {}).get("telegram") or {}).get("chat_id") or "").split(","):
+        m.add(chat, "100000000")
     # what the profile knows about each server: panel paths and ports, Reality neighbours, sub-gate paths
-    for name in [cfg.master.name, *[n.name for n in cfg.nodes]]:
-        st = fleet.state.server(name) or {}
-        bp = str(st.get("base_path") or "").strip("/")
-        m.add(bp, "panel-path")
-        for k in ("panel_port",):
-            if st.get(k):
-                m.add(f":{st[k]}", ":2053")
-        nb = st.get("reality_neighbor") or {}
-        m.add(nb.get("name"), f"neighbour-{len(m.pairs)}.example.net")
-        gate = st.get("sub_gate") or {}
-        for part in str(gate.get("uri") or "").split("/"):
+    for name in [cfg["master"]["name"], *[n["name"] for n in cfg.get("nodes") or []]]:
+        st = state.get(name) or {}
+        m.add(str(st.get("base_path") or "").strip("/"), "panel-path")
+        if st.get("panel_port"):
+            m.add(f":{st['panel_port']}", ":2053")
+        m.add((st.get("reality_neighbor") or {}).get("name"), f"neighbour-{len(m.pairs)}.example.net")
+        for part in str((st.get("sub_gate") or {}).get("uri") or "").split("/"):
             if len(part) >= 8 and "." not in part and ":" not in part:
                 m.add(part, "sub-path")
-    # users: names, comments, subscription ids, Telegram ids
-    try:
-        with fleet.master_panel(provision=False) as panel:
-            names = iter(NAMES)
-            for c in panel.clients():
-                email = str(c.get("email") or "")
-                if email.startswith("fleet-"):
-                    continue
-                fake = next(names, f"user{len(m.pairs)}")
-                m.add(email, fake)
-                m.names[fake] = email
-                m.add(c.get("subId"), "s" + "0" * 15)
-                m.add(c.get("comment"), "")
-                if c.get("tgId"):
-                    m.add(str(c["tgId"]), "100000000")
-            s = panel.settings()
-            for k in ("subPath", "subJsonPath", "webBasePath"):
-                v = str(s.get(k) or "").strip("/")
-                if len(v) >= 6:
-                    m.add(v, "sub-path" if k.startswith("sub") else "panel-path")
-    except Exception as exc:  # no panel: addresses and domains are still hidden, names are not — say so
-        print(f"⚠ список пользователей не получен ({exc}); имена пользователей НЕ скрыты — не публикуйте экраны с ними")
+    # users: names, comments, subscription ids and paths; without them nothing may be published
+    links = ask("/api/live").get("users") or {}
+    names = iter(NAMES)
+    for user in ask("/api/users/stats")["stats"]["users"]:
+        fake = next(names, f"user{len(m.pairs)}")
+        m.add(user["name"], fake)
+        m.names[fake] = user["name"]
+        m.add(user.get("comment"), "")
+        *path, sub = str(links.get(user["name"]) or "").split("/")
+        m.add(sub, "s" + "0" * 15)
+        if len(path) > 3 and len(path[3]) >= 6:
+            m.add(path[3], "sub-path")
     return m
 
 
@@ -150,7 +146,7 @@ def main() -> None:
     a = ap.parse_args()
     from playwright.sync_api import sync_playwright
 
-    mask = build_masker(a.config)
+    mask = build_masker(a.config, a.url)
     a.out.mkdir(parents=True, exist_ok=True)
     only = {x for x in a.only.split(",") if x}
 
@@ -203,10 +199,9 @@ def main() -> None:
 
         # what a person sees when they open their link in a browser: the real page, served at an example address
         if not only or "sub-page" in only:
-            from xui_fleet import provision as pv
             phone = browser.new_page(viewport={"width": 390, "height": 1000}, device_scale_factor=2, locale="ru-RU",
                                      user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148")
-            html_page = pv.unsupported_page(["happ", "incy"], title="Мой VPN", support="https://t.me/my_support")
+            html_page = urlopen(a.url.rstrip("/") + "/sub-page").read().decode()
             phone.route("https://sub.example.com/**", lambda r: r.fulfill(body=html_page, content_type="text/html; charset=utf-8"))
             phone.goto("https://sub.example.com/sub-path/s000000000000000")
             phone.wait_for_timeout(500)

@@ -5,17 +5,26 @@ fleet.yaml.*
 *.xfleet
 *.xfapp
 sync.json
+# The key that signs updates
+*.key
+*.key.pub
+.tauri/
 backups/
 
 # Generated on each computer
 .venv/
+site/
 __pycache__/
 *.pyc
 *.egg-info/
 .pytest_cache/
-Открыть xui-fleet.*
 dist/
 
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Rust
+/target/
+/node_modules/
+/src-tauri/gen/

@@ -547,6 +547,10 @@ def test_direct_lines_make_no_loop_and_the_delay_table_stays_as_left(page_url):
         page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
         page.goto(page_url)
         page.wait_for_function(LOADED)
+        # with letter-spacing WebKit (the macOS app) draws a flag in SVG as two cut letters
+        spaced = page.evaluate(LIVE + """[...document.querySelectorAll('#routeMap svg text, #routeMap svg tspan')]
+            .filter((t) => !['normal', '0px'].includes(getComputedStyle(t).letterSpacing)).map((t) => t.textContent)""")
+        assert spaced == [], spaced
         for count in (1, 2, 3):
             page.evaluate(LIVE + f"overview.nodes = overview.nodes.slice(0, {count}); renderServers();")
             back = page.evaluate("""[...document.querySelectorAll('#routeMap path.direct')].map((p) => {

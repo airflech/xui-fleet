@@ -237,6 +237,7 @@ button.tag { border: 0; font-family: inherit; cursor: pointer; } button.tag:hove
 .list > .item:first-child { border-top: 0; }
 .item .grow { flex: 1; min-width: 0; }
 .item .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .title .tag { margin-left: 6px; }
 .item .ititle { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; row-gap: 2px; white-space: normal; overflow: visible; }
 .item .ititle .tname { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .ititle .tag, .item .ititle .device { margin-left: 0; flex: none; }

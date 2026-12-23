@@ -6398,7 +6398,7 @@ dependencies = [
 
 [[package]]
 name = "xui-fleet-app"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "anyhow",
  "objc2-app-kit",
@@ -6416,7 +6416,7 @@ dependencies = [
 
 [[package]]
 name = "xui-fleet-cli"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -6428,7 +6428,7 @@ dependencies = [
 
 [[package]]
 name = "xui-fleet-core"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "aes-gcm",
  "anyhow",

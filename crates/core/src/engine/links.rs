@@ -42,12 +42,25 @@ pub struct WarpProbe {
     pub reality: IndexMap<String, Option<i64>>,
 }
 
+/// Does real traffic pass, and with what delay: a second try only when the first one fails. The panel runs one probe at a
+/// time, 1–3 s each, so every spare one keeps other checks waiting.
+fn passes(panel: &Panel, outbound: &Value, tag: String) -> Result<Option<i64>> {
+    probe(panel, outbound, tag, true)
+}
+
 /// The faster of two tries (the first one through a fresh path pays for the handshakes).
 fn best(panel: &Panel, outbound: &Value, tag: String) -> Result<Option<i64>> {
+    probe(panel, outbound, tag, false)
+}
+
+fn probe(panel: &Panel, outbound: &Value, tag: String, once: bool) -> Result<Option<i64>> {
     let mut o = outbound.clone();
     o["tag"] = json!(tag);
     let mut best: Option<i64> = None;
     for _ in 0..2 {
+        if once && best.is_some() {
+            break;
+        }
         match panel.test_outbound(&o) {
             Ok(r) if r.b("success") => {
                 best = Some(best.map_or(r.i("delay"), |b| b.min(r.i("delay"))))
@@ -229,7 +242,8 @@ impl Fleet {
     /// user's subscription, like the link check).
     ///
     /// Alongside, the same request through an entry of the same server without WARP (same protocol, same way in: direct for
-    /// the server's WARP entry, via the master for the one via the master): the difference is what WARP adds.
+    /// the server's WARP entry, via the master for the one via the master) when the server gets no ping reply from Cloudflare:
+    /// the difference is what WARP adds.
     pub fn probe_warp(&self) -> Result<WarpProbe> {
         // (protocol, number in the subscription, outbound)
         type Entry = (&'static str, usize, Value);
@@ -281,6 +295,25 @@ impl Fleet {
                         .push((proto(&o), n, o));
                 }
             }
+            // The figure shown is the ping from each server to its Cloudflare entry point — the WARP leg itself, measured like
+            // every other leg of the map and steady. It is taken meanwhile, over other connections.
+            let has_warp = |name: &str| {
+                found
+                    .get(name)
+                    .is_some_and(|k| BASE.iter().any(|(way, _)| k.contains_key(*way)))
+            };
+            let mut servers: Vec<NodeConfig> = self
+                .cfg
+                .nodes
+                .iter()
+                .filter(|n| has_warp(&n.name))
+                .cloned()
+                .collect();
+            if has_warp(&self.cfg.master.name) {
+                servers.push(self.cfg.local_node()); // the master's own WARP (master.warp / master.vpn)
+            }
+            let me = self.clone();
+            let pings = std::thread::spawn(move || me.warp_pings(&servers));
             for (name, kinds) in &found {
                 // the server's own Reality entry; if the subscription has none (hidden), «via RU · XHTTP» reaches the server
                 // through the same Reality entry, so it tells the same
@@ -291,9 +324,10 @@ impl Fleet {
                     .find(|e| e.0 == "vless");
                 if let Some((_, n, o)) = own {
                     got.reality
-                        .insert(name.clone(), best(&m, o, format!("reality-probe-{n}"))?);
+                        .insert(name.clone(), passes(&m, o, format!("reality-probe-{n}"))?);
                 }
             }
+            got.added.extend(pings.join().unwrap_or_default());
             for (name, kinds) in &found {
                 for (way, base) in BASE {
                     let Some((proto, n, o)) = kinds.get(way).and_then(|v| v.first()) else {
@@ -302,7 +336,13 @@ impl Fleet {
                     if got.nodes.get(name).copied().flatten().is_some() {
                         continue;
                     }
-                    let ms = best(&m, o, format!("warp-probe-{n}"))?;
+                    let tag = format!("warp-probe-{n}");
+                    if got.added.contains_key(name) {
+                        got.nodes.insert(name.clone(), passes(&m, o, tag)?);
+                        continue;
+                    }
+                    // No ping: the difference from the same request without WARP fills in (noisier, and more probes).
+                    let ms = best(&m, o, tag)?;
                     got.nodes.insert(name.clone(), ms);
                     let Some(ms) = ms else { continue };
                     let mut plain: Vec<&Entry> = base
@@ -319,20 +359,6 @@ impl Fleet {
                 }
             }
         }
-        // The figure shown is the ping from each server to its Cloudflare entry point — the WARP leg itself, measured like
-        // every other leg of the map and steady; the traffic difference above (noisier) only fills in where that ping does not
-        // answer.
-        let mut servers: Vec<NodeConfig> = self
-            .cfg
-            .nodes
-            .iter()
-            .filter(|n| got.nodes.contains_key(&n.name))
-            .cloned()
-            .collect();
-        if got.nodes.contains_key(&self.cfg.master.name) {
-            servers.push(self.cfg.local_node()); // the master's own WARP (master.warp / master.vpn)
-        }
-        got.added.extend(self.warp_pings(&servers));
         Ok(got)
     }
 

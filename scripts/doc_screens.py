@@ -107,16 +107,29 @@ def build_masker(config: Path, url: str) -> Masker:
     # users: names, comments, subscription ids and paths; without them nothing may be published
     links = ask("/api/live").get("users") or {}
     names = iter(NAMES)
-    for user in ask("/api/users/stats")["stats"]["users"]:
+    for name, user in ask("/api/users/stats")["stats"].items():
         fake = next(names, f"user{len(m.pairs)}")
-        m.add(user["name"], fake)
-        m.names[fake] = user["name"]
+        m.add(name, fake)
+        m.names[fake] = name
         m.add(user.get("comment"), "")
-        *path, sub = str(links.get(user["name"]) or "").split("/")
+        *path, sub = str(links.get(name) or "").split("/")
         m.add(sub, "s" + "0" * 15)
         if len(path) > 3 and len(path[3]) >= 6:
             m.add(path[3], "sub-path")
     return m
+
+
+def without_own_sites(text: str) -> str:
+    """«Сайты напрямую»: only the sets that come with the program; the names and addresses of one's own are private."""
+    try:
+        data = json.loads(text)
+        routing = data["master"]["routing"]
+    except (ValueError, KeyError, TypeError):
+        return text
+    known = {p["title"].lower() for p in routing["presets"]}
+    routing["sets"] = [s for s in routing["sets"] if s["name"].lower() in known]
+    routing["extraDirect"] = []
+    return json.dumps(data, ensure_ascii=False)
 
 
 DOM_PASS = """(pairs) => {
@@ -161,18 +174,15 @@ def main() -> None:
                 url = re.sub(rf"(?<=[/=]){re.escape(fake)}(?=$|[/?&#])", quote(real, safe=""), url)
             return url
 
-        def unmask_body(body: str) -> str:
-            for fake, real in mask.names.items():
-                body = body.replace(json.dumps(fake), json.dumps(real, ensure_ascii=False))
-            return body
-
         def masked(route) -> None:
             req = route.request
-            body = req.post_data
-            r = route.fetch(url=unmask_url(req.url), post_data=unmask_body(body) if body else None)
+            if req.method != "GET":  # taking pictures changes nothing
+                route.fulfill(json={"error": "только чтение"})
+                return
+            r = route.fetch(url=unmask_url(req.url))
             ctype = r.headers.get("content-type", "")
             if any(t in ctype for t in ("json", "text", "javascript", "html")):
-                route.fulfill(response=r, body=mask(r.text()))
+                route.fulfill(response=r, body=mask(without_own_sites(r.text())))
             else:
                 route.fulfill(response=r)
 
@@ -254,7 +264,7 @@ def SHOTS(page):
         ("server-cards", tab(page, "servers"), "#nodeCards", 500),
         ("maintenance-menu", click(page, "button:has-text('Обслуживание')"), "", 400),
         ("users", tab(page, "users"), "", 2500),
-        ("user-card", click(page, "[data-pane=users] .item:has(.avatar) .title", before="users"), DIALOG, 3500),
+        ("user-card", click(page, "[data-pane=users] .item:has(.avatar) .uopen:has-text('anna')", before="users"), DIALOG, 3500),
         ("inbounds", tab(page, "inbounds"), "", 2000),
         ("panels", tab(page, "panels"), "", 1500),
         ("backups", tab(page, "backups"), "", 1500),

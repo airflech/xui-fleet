@@ -92,7 +92,8 @@ function namePrefix() {
   return m && names.every((n) => n.startsWith(m[1]) && n.length > m[1].length) ? m[1] : '';
 }
 function shortName(name) { const p = namePrefix(); return p && name.startsWith(p) ? name.slice(p.length) : name; }
-function renderUsers() {
+function renderUsers() { keepFocus($('userRows'), drawUsers); }
+function drawUsers() {
   const box = $('userRows');
   $('usersLead').textContent = 'Одна ссылка-подписка содержит все подключения. Работает в ' + appsText()
     + (((overview && overview.master && overview.master.allowedApps) || []).length ? '' : ' и других приложениях для VLESS') + '. «Ссылка» → «Приглашение» — готовый текст для мессенджера.';
@@ -133,13 +134,15 @@ function renderUsers() {
     : 'Сейчас никто не подключён.');
   for (const [name, url] of users) {
     const on = online.has(name);
-    const r = el('div', 'item click'); r.title = 'Трафик, устройства и лимиты';
+    const r = el('div', 'item click user'); r.title = 'Трафик, устройства и лимиты';
     r.addEventListener('click', (e) => { if (!e.target.closest('button')) openUserInfo(name); });
     const av = el('div', 'avatar', initials(name)); av.appendChild(el('span', 'dot ' + (on ? 'ok' : ''))); av.title = on ? 'сейчас подключён' : 'не подключён';
     let hue = 0; for (const ch of name) hue = (hue * 31 + ch.codePointAt(0)) % 360; av.style.setProperty('--h', hue);
     r.appendChild(av);
     const g = el('div', 'grow');
-    const t = el('div', 'title', shortName(name)); if (shortName(name) !== name) t.title = name;
+    const t = el('div', 'title'), open = el('button', 'uopen', shortName(name)); open.type = 'button'; open.dataset.key = 'open ' + name;
+    open.addEventListener('click', () => openUserInfo(name)); t.appendChild(open);  // the row takes the mouse, the name — the keyboard too
+    if (shortName(name) !== name) t.title = name;
     const dev = deviceOf(name); if (dev) t.appendChild(el('span', 'device', dev));
     const grp = userStats && userStats[name] && userStats[name].group; if (grp) t.appendChild(el('span', 'tag', grp));
     g.appendChild(t);
@@ -147,19 +150,18 @@ function renderUsers() {
     // the server only when it says something: with cascades everyone comes in through the main one
     const mname = overview && overview.master ? overview.master.name : '';
     const where = st && st.servers.length && !(st.servers.length === 1 && st.servers[0] === mname) ? ' · ' + st.servers.map(serverLabel).join(', ') : '';
-    const until = st && st.expiry > 0 && st.expiry - Date.now() > 7 * DAY ? ' · до ' + new Date(st.expiry).toLocaleDateString('ru-RU') : '';
-    g.appendChild(el('div', 'meta', (on ? 'онлайн сейчас' + where : lastSeen(seen[name])) + until));
+    g.appendChild(el('div', 'meta', on ? 'онлайн сейчас' + where : lastSeen(seen[name])));
     if (st) g.appendChild(statLine(st));
     r.appendChild(g);
     const b = el('button', 'btn sm'); b.appendChild(icon('copy')); b.appendChild(document.createTextNode('Ссылка'));
-    b.title = 'Скопировать ссылку-подписку';
+    b.title = 'Скопировать ссылку-подписку'; b.dataset.key = 'link ' + name;
     b.addEventListener('click', () => copy(url, 'Подписка ' + name));
     const reserve = ((overview && overview.master && overview.master.reserveDomains) || [])[0];
     if (reserve) {
       // the reserve link is one click away, not a button in every row
       const alt = url.replace(/^(https?:\/\/)[^/:]+/, '$1' + reserve);
       const split = el('div', 'splitbtn'); split.appendChild(b);
-      const mb = el('button', 'btn sm'); mb.appendChild(icon('chevron')); mb.title = 'Основная или резервная ссылка';
+      const mb = el('button', 'btn sm'); mb.appendChild(icon('chevron')); mb.title = 'Основная или резервная ссылка'; mb.dataset.key = 'more ' + name;
       mb.setAttribute('aria-haspopup', 'menu'); mb.setAttribute('aria-label', 'Другие ссылки');
       mb.addEventListener('click', (e) => toggleMenu($('linkMenu'), e.currentTarget, () => {
         linkTarget = { name, url, alt };

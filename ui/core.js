@@ -54,8 +54,15 @@ function showTab(name) {
 }
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
+// The background refresh draws a part of the page anew: whoever stood in it with the keyboard stays where they were.
+function keepFocus(box, draw) {
+  const a = document.activeElement, key = a && box.contains(a) ? a.dataset.key : null;
+  draw();
+  if (key) { const x = box.querySelector('[data-key="' + CSS.escape(key) + '"]'); if (x) x.focus({ preventScroll: true }); }
+}
+
 // ---------- menus ----------
-let openMenu = null;
+let openMenu = null, menuAnchor = null;
 function toggleMenu(menu, anchor, onOpen) {
   const wasOpen = openMenu === menu;
   closeMenus();
@@ -68,12 +75,25 @@ function toggleMenu(menu, anchor, onOpen) {
   menu.style.top = (r.bottom + 6) + 'px';
   menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
   menu.style.right = 'auto';
-  openMenu = menu;
+  openMenu = menu; menuAnchor = anchor; anchor.setAttribute('aria-expanded', 'true');
   const first = menu.querySelector('button:not(:disabled)'); if (first) first.focus();
 }
-function closeMenus() { document.querySelectorAll('.menu').forEach((m) => m.classList.add('hidden')); openMenu = null; }
+function closeMenus() {
+  if (!openMenu) return;
+  const inside = openMenu.contains(document.activeElement), a = menuAnchor;
+  openMenu.classList.add('hidden'); openMenu = menuAnchor = null;
+  a.setAttribute('aria-expanded', 'false');
+  if (inside) a.focus({ preventScroll: true });  // back to the button that opened it, not to the top of the page
+}
 document.addEventListener('click', (e) => { if (openMenu && !openMenu.contains(e.target) && !e.target.closest('[aria-haspopup]')) closeMenus(); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+document.addEventListener('keydown', (e) => {
+  if (!openMenu) return;
+  if (e.key === 'Escape' || e.key === 'Tab') { closeMenus(); return; }
+  const all = [...openMenu.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent), i = all.indexOf(document.activeElement);
+  const to = { ArrowDown: i + 1, ArrowUp: i < 0 ? all.length - 1 : i - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (to == null || !all.length) return;
+  e.preventDefault(); all[(to + all.length) % all.length].focus();
+});
 window.addEventListener('resize', closeMenus); window.addEventListener('scroll', closeMenus, true);
 $('btnFleetMenu').addEventListener('click', (e) => toggleMenu($('fleetMenu'), e.currentTarget));
 

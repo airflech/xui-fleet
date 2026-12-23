@@ -120,7 +120,14 @@ function focusCard(key) {
   c.scrollIntoView({ behavior: 'smooth', block: 'center' });
   c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
 }
-function renderMap() {
+// A box of the map as a button for the keyboard and screen readers: Tab reaches it, Enter or Space opens it.
+function pressable(g, key, label, fn) {
+  for (const [k, v] of Object.entries({ tabindex: 0, role: 'button', 'aria-label': label, 'data-key': key })) g.setAttribute(k, v);
+  g.addEventListener('click', fn);
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
+}
+function renderMap() { keepFocus($('routeMap'), drawMap); }
+function drawMap() {
   const box = $('routeMap');
   if (!overview || !overview.configured || !overview.master) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden'); box.textContent = '';
@@ -140,8 +147,7 @@ function renderMap() {
   const H = Math.max(anyDirect ? 200 : 170, nodes.length * rowH + (anyDirect ? 70 : 50)) + 2 * Math.max(topLane, botLane);
   // node boxes a little to the left: the exit lines need room for WARP's own delay
   const cy = H / 2, MX = 190, MW = 200, MH = 78, NX = 540, NW = 215, NH = 58, EX = 872;
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'rm', role: 'img' });
-  svg.appendChild(svgEl('title', null, 'Маршруты: пользователи → главный сервер → зарубежные серверы'));
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'rm', role: 'group', 'aria-label': 'Маршруты: пользователи → главный сервер → зарубежные серверы' });
   const state = (ok) => (ok == null ? 'idle' : ok ? 'live' : 'down');
   const pill = (x, y, text, st, tip, end) => {
     const g = svgEl('g', { class: 'rm-pill ' + st });
@@ -200,8 +206,9 @@ function renderMap() {
   const directPath = (sgn, toX, toY) => {
     if (!hubOnMap) return `M ${ux + 34} ${cy} C ${ux + 160} ${cy}, ${toX - 170} ${toY}, ${toX} ${toY}`;  // nothing in the way
     const by = cy + sgn * laneOff, sx = ux + 24, sy = cy + sgn * 20;
+    const half = (toX - MX - MW) / 2;  // the bends meet halfway: longer ones would run past each other and make a loop
     return `M ${sx} ${sy} C ${sx + 30} ${by}, ${MX - 30} ${by}, ${MX} ${by} L ${MX + MW} ${by} `
-      + `C ${MX + MW + 90} ${by}, ${toX - 110} ${toY}, ${toX} ${toY}`;
+      + `C ${MX + MW + half} ${by}, ${toX - half} ${toY}, ${toX} ${toY}`;
   };
   const directMs = (n) => (ready && live.rtt && live.rtt.nodes ? live.rtt.nodes[n.name] : null);
   const directPill = (n, y, st) => {
@@ -316,14 +323,14 @@ function renderMap() {
   }
   // master box — only when the master is on the route
   if (hubOnMap) {
-    const mg = svgEl('g', { class: 'rm-box master ' + inSt, tabindex: 0 });
+    const mg = svgEl('g', { class: 'rm-box master ' + inSt });
     mg.appendChild(svgEl('rect', { x: MX, y: cy - MH / 2, width: MW, height: MH, rx: 14 }));
     const [mfl, mtext] = splitFlag(m.display || m.labelText || '');
     mg.appendChild(title2(MX + 18, cy - 8, mfl, mtext ? mtext + ' · главный' : 'Главный сервер'));
     const sub = mi && mi.cpu != null ? `cpu ${mi.cpu}% · mem ${mi.mem ?? 0}%` : (m.domain || m.host);
     mg.appendChild(svgEl('text', { x: MX + 18, y: cy + 16, class: 'rm-s' }, sub));
     mg.appendChild(svgEl('title', null, 'Главный сервер ' + m.host + (m.domain ? ' · ' + m.domain : '')));
-    mg.addEventListener('click', () => focusCard('__master'));
+    pressable(mg, '__master', 'Главный сервер: показать карточку', () => focusCard('__master'));
     svg.appendChild(mg);
   }
   // node boxes
@@ -331,7 +338,7 @@ function renderMap() {
     const info = ready && live.nodes ? live.nodes[n.name] : null;
     const ok = info ? info.status === 'online' : null;
     const y = ny(i);
-    const g = svgEl('g', { class: 'rm-box ' + state(ok), tabindex: 0 });
+    const g = svgEl('g', { class: 'rm-box ' + state(ok) });
     g.appendChild(svgEl('rect', { x: NX, y: y - NH / 2, width: NW, height: NH, rx: 12 }));
     const [fl, text] = splitFlag(n.display || n.label || n.name);
     g.appendChild(title2(NX + 16, y - 4, fl, text || n.name));
@@ -339,7 +346,7 @@ function renderMap() {
       g.setAttribute('class', 'rm-box off');
       g.appendChild(svgEl('text', { x: NX + 16, y: y + 16, class: 'rm-s' }, 'нет подключений в подписке'));
       g.appendChild(svgEl('title', null, (text || n.name) + ': ни одно подключение не включено или все скрыты из подписок — пользователи его не получают'));
-      g.addEventListener('click', () => focusCard(n.name));
+      pressable(g, n.name, (text || n.name) + ': показать карточку', () => focusCard(n.name));
       svg.appendChild(g);
       return;
     }
@@ -379,7 +386,7 @@ function renderMap() {
     g.appendChild(svgEl('title', null, (text || n.name) + ' · ' + bits.join(' · ') + ' · ' + n.host + (n.cascade ? '' : ' · без каскада через ' + H)
       + (r.via != null ? ' · через ' + H + ': ' + r.toRu + ' + ' + r.ruNode + ' = ' + r.via + ' мс' + (r.viaWarp != null ? ', с WARP ' + r.viaWarp + ' мс' : '') : '')
       + (hh ? ' · доступность за 24 ч: ' + hh.uptime + '%' : '') + ' — нажмите для графика'));
-    g.addEventListener('click', () => openRoute(n.name));
+    pressable(g, n.name, (text || n.name) + (ok === false ? ', не в сети' : '') + ': история маршрута', () => openRoute(n.name));
     svg.appendChild(g);
   });
   for (const [px, py, text, n, bad] of warpPills) pill(px, py, text, bad ? 'down' : 'warp', bad
@@ -393,14 +400,13 @@ function renderMap() {
     ig.appendChild(svgEl('title', null, 'Обычный выход: сайты видят адрес зарубежного сервера'));
     svg.appendChild(ig);
     if (anyWarp) {
-      const wg = svgEl('g', { class: 'rm-exit warp', tabindex: 0, role: 'button' });
+      const wg = svgEl('g', { class: 'rm-exit warp' });
       wg.appendChild(svgEl('path', { d: `M ${EX - 14} ${warpY + 8} a 7 7 0 0 1 1 -13.5 a 9.5 9.5 0 0 1 18 -2 a 7 7 0 0 1 9 7.5 a 4.5 4.5 0 0 1 -1.5 8 Z`, class: 'rm-cloud' }));
       wg.appendChild(svgEl('text', { x: EX + 24, y: warpY + 1, class: 'rm-cap strong' }, 'Cloudflare WARP'));
       wg.appendChild(svgEl('text', { x: EX + 24, y: warpY + 17, class: 'rm-cap link' }, 'как это работает?'));
       const wms = warpDelays(nodes);
       wg.appendChild(svgEl('title', null, 'Выход через Cloudflare WARP' + (wms.detail ? '. ' + wms.detail : '') + ' — нажмите, чтобы узнать, как это работает'));
-      wg.addEventListener('click', () => $('dlgWarp').showModal());
-      wg.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('dlgWarp').showModal(); } });
+      pressable(wg, '__warp', 'Cloudflare WARP: как это работает', () => $('dlgWarp').showModal());
       svg.appendChild(wg);
     }
   }
@@ -429,14 +435,13 @@ function renderMapNarrow(box, m, nodes, ready, mi, masterOk, online) {
   const state = (ok) => (ok == null ? 'idle' : ok ? 'live' : 'down');
   const W = 360, top = 128, rowH = 64, H = top + Math.max(1, nodes.length) * rowH + 8;
   const legs = routeLegs(nodes, masterOk), inSt = legs.master;
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'rm', role: 'img' });
-  svg.appendChild(svgEl('title', null, 'Маршруты: пользователи → главный сервер → зарубежные серверы'));
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'rm', role: 'group', 'aria-label': 'Маршруты: пользователи → главный сервер → зарубежные серверы' });
   svg.appendChild(usersIcon(40, 22, 0.62));
   const toRuN = ready && live.rtt ? live.rtt.master : null;
   svg.appendChild(svgEl('text', { x: 70, y: 27, class: 'rm-cap' }, (online != null ? 'пользователи · ' + online + ' онлайн' : 'пользователи')
     + (toRuN != null ? ' · до ' + hub() + ' ' + toRuN + ' мс' : '')));
   svg.appendChild(svgEl('path', { d: 'M 40 38 L 40 56', class: 'rm-line ' + (realMap(ready).carries ? inSt : 'sub' + (inSt === 'down' ? ' down' : '')) }));
-  const mg = svgEl('g', { class: 'rm-box master ' + inSt, tabindex: 0 });
+  const mg = svgEl('g', { class: 'rm-box master ' + inSt });
   mg.appendChild(svgEl('rect', { x: 14, y: 56, width: W - 28, height: 52, rx: 12 }));
   const [mfl, mtext] = splitFlag(m.display || m.labelText || '');
   mg.appendChild(title2(30, 79, mfl, mtext ? mtext + ' · главный' : 'Главный сервер'));
@@ -444,7 +449,7 @@ function renderMapNarrow(box, m, nodes, ready, mi, masterOk, online) {
   const real = realMap(ready);
   const role = real.mVpn ? ' · выход в интернет' : !real.carries ? ' · только подписка' : '';
   mg.appendChild(svgEl('text', { x: 30, y: 97, class: 'rm-s' }, (mi && mi.cpu != null ? `cpu ${mi.cpu}% · mem ${mi.mem ?? 0}%` : (m.domain || m.host)) + role));
-  mg.addEventListener('click', () => focusCard('__master'));
+  pressable(mg, '__master', 'Главный сервер: показать карточку', () => focusCard('__master'));
   svg.appendChild(mg);
   // the lines share one trunk: broken ones first, working ones over them — the trunk is red only below the last
   // server that still works
@@ -457,7 +462,7 @@ function renderMapNarrow(box, m, nodes, ready, mi, masterOk, online) {
     const y = top + i * rowH + rowH / 2;
     drawn.push([rank[st] ?? 2, svgEl('path', { d: `M 40 108 L 40 ${y - 14} Q 40 ${y} 54 ${y} L 64 ${y}`, class: 'rm-line ' + st })]);
     const broken = (n.cascade && (l.ru === 'down' || inSt === 'down') ? 1 : 0) + (n.direct && l.direct === 'down' ? 1 : 0);
-    const g = svgEl('g', { class: 'rm-box ' + (ok && broken ? (broken === (n.cascade ? 1 : 0) + (n.direct ? 1 : 0) ? 'down' : 'part') : state(ok)), tabindex: 0 });
+    const g = svgEl('g', { class: 'rm-box ' + (ok && broken ? (broken === (n.cascade ? 1 : 0) + (n.direct ? 1 : 0) ? 'down' : 'part') : state(ok)) });
     g.appendChild(svgEl('rect', { x: 64, y: y - 24, width: W - 78, height: 48, rx: 10 }));
     const [fl, text] = splitFlag(n.display || n.label || n.name);
     g.appendChild(title2(78, y - 3, fl, text || n.name));
@@ -473,7 +478,7 @@ function renderMapNarrow(box, m, nodes, ready, mi, masterOk, online) {
     }
     if (n.warp) g.appendChild(svgEl('text', { x: W - 26, y: y + 15, class: 'rm-s warp' + (l.warp === 'down' ? ' down' : ''), 'text-anchor': 'end' },
       l.warp === 'down' ? 'WARP: нет связи' : n.warpMs != null ? 'WARP +' + n.warpMs + ' мс' : '+ WARP'));
-    g.addEventListener('click', () => openRoute(n.name));
+    pressable(g, n.name, (text || n.name) + (ok === false ? ', не в сети' : '') + ': история маршрута', () => openRoute(n.name));
     svg.appendChild(g);
   });
   drawn.sort((x, y) => x[0] - y[0]).forEach(([, p]) => lines.appendChild(p));
@@ -566,7 +571,7 @@ function downTip(key) {
   return ' — нет связи' + (s >= 60 ? ' ' + durText(s) + ', с ' + at : ', только что');
 }
 // Above the map: what is broken or slow, in words — which way, since when, whom it touches, and what to do.
-// A server that is down altogether is in «Требует внимания» under the map; here — the ways to it.
+// A server that is down altogether is in «Требует внимания» above the map; here — the ways to it.
 function mapAlerts(box, nodes, legs, ready) {
   if (!ready || !live.nodes) return;
   const items = [];
@@ -577,7 +582,7 @@ function mapAlerts(box, nodes, legs, ready) {
   const redo = (n) => ['Перенастроить', () => confirmAction('Перенастроить ' + label(n) + '?', 'Приложение зайдёт на сервер по SSH, проверит 3x-ui, подключения и WARP и вернёт то, что разошлось с настройками; '
     + 'затем обновит каскад с главного сервера. Остальные серверы не трогаются. Подключения к этому серверу могут прерваться на несколько секунд.',
     () => start('/api/apply', { name: n.name }), 'Перенастроить')];
-  const xrayStopped = live.master && live.master.xray && live.master.xray !== 'running';  // said under the map
+  const xrayStopped = live.master && live.master.xray && live.master.xray !== 'running';  // said above the map
   if (legs.master === 'down' && !xrayStopped) {
     items.push({ bad: true, text: 'Главный сервер не отвечает этому компьютеру', key: 'master',
       hint: 'подписка и все подключения через ' + hub() + ' могут не работать', acts: [check] });
@@ -642,12 +647,16 @@ function renderRouteDelays(box, nodes, ready) {
   const rtt = ready && live.rtt, lat = (n) => (rtt && rtt.fromMaster && rtt.fromMaster[n.name] != null ? rtt.fromMaster[n.name] : null);
   if (!nodes.length || !rtt) return;
   const legs = routeLegs(nodes, ready && live.master ? live.master.xray === 'running' : null);
-  const wrap = el('div', 'rdelay');
+  // The map already shows these figures: the table with the sums opens on demand and stays as it was left
+  const wrap = el('details', 'rdelay');
+  wrap.open = store.get('xf-delays') === '1';
+  wrap.addEventListener('toggle', () => store.set('xf-delays', wrap.open ? '1' : '0'));
+  const sum = el('summary', null, 'Задержка до серверов: подробно'); sum.dataset.key = '__delays';
+  wrap.appendChild(sum);
   const head = el('div', 'rdelay-h');
-  head.appendChild(el('b', null, 'Задержка до серверов'));
   head.appendChild(el('span', 'muted small', rtt.vpn
-    ? ' — с этого компьютера не измерить: включённый VPN отвечает вместо серверов. Выключите его на минуту и нажмите «Обновить». От главного сервера — туда и обратно.'
-    : ' — ping с этого компьютера (в обход включённого VPN, если он есть) и с главного сервера, туда и обратно.'));
+    ? 'С этого компьютера не измерить: включённый VPN отвечает вместо серверов. Выключите его на минуту и нажмите «Обновить». От главного сервера — туда и обратно.'
+    : 'Ping с этого компьютера (в обход включённого VPN, если он есть) и с главного сервера, туда и обратно.'));
   wrap.appendChild(head);
   const ms = (v) => (v == null ? '—' : v + ' мс');
   const sign = (v) => (v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '±0') + ' мс';

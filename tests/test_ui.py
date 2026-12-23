@@ -481,3 +481,85 @@ def test_a_broken_way_to_a_server_is_loud_on_the_map_and_said_in_words(page_url)
         assert "25 мин" in page.text_content("#routeMap svg") and page.locator("#routeMap .rm-alert").count() == 1
         browser.close()
     assert not errors, errors
+
+
+# the page's own first loading is over: its late answer would replace the data that a test puts in
+LOADED = "typeof overview !== 'undefined' && overview && overview.configured && live && !liveLoading"
+LIVE = """
+  overview.master.prepared = true; overview.nodes = ['de', 'uk', 'nl'].map((n) => ({...overview.nodes[0], name: n, display: n}));
+  live = {ready: true, users: {alice: 'https://x.example/s/a', boris: 'https://x.example/s/b'}, online: ['alice'], lastOnline: {},
+    master: {xray: 'running', cpu: 1, mem: 2}, nodes: Object.fromEntries(['de', 'uk', 'nl'].map((n) => [n, {status: 'online'}])),
+    rtt: {master: 5, fromMaster: {de: 41, uk: 30, nl: 50}, nodes: {de: 38, uk: 33, nl: 52}}};
+  loadLive = async () => {}; renderServers(); renderUsers();
+"""
+
+
+def test_the_page_works_from_the_keyboard(page_url):
+    """A user's card and a server's history open with Enter, a background refresh keeps the place, a closed menu gives the
+    focus back to its button, and every dialog has a name for a screen reader."""
+    errors = []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+        page.route("**/api/user?*", lambda route: route.fulfill(json=USER))
+        page.goto(page_url)
+        page.wait_for_function(LOADED)
+        page.evaluate(LIVE)
+        focused = "document.activeElement.dataset.key || document.activeElement.id"
+
+        page.focus("#routeMap [data-key=uk]")
+        page.evaluate("renderServers()")
+        assert page.evaluate(focused) == "uk"
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#dlgRoute[open]")
+        page.keyboard.press("Escape")
+
+        page.focus("#btnFleetMenu")
+        page.keyboard.press("Enter")
+        page.keyboard.press("ArrowDown")
+        assert page.evaluate("document.activeElement === document.querySelectorAll('#fleetMenu button')[1]")
+        assert page.get_attribute("#btnFleetMenu", "aria-expanded") == "true"
+        page.keyboard.press("Escape")
+        assert page.evaluate(focused) == "btnFleetMenu" and page.get_attribute("#btnFleetMenu", "aria-expanded") == "false"
+
+        page.click(".tab[data-tab=users]")
+        page.focus("#userRows [data-key='open boris']")
+        page.evaluate("renderUsers()")
+        assert page.evaluate(focused) == "open boris"
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#dlgUserInfo[open]")
+        assert page.inner_text("#uiName") == "boris"
+
+        unnamed = page.evaluate("""[...document.querySelectorAll('dialog')].filter((d) => !d.getAttribute('aria-label')
+          && !document.getElementById(d.getAttribute('aria-labelledby'))).map((d) => d.id)""")
+        assert unnamed == []
+        browser.close()
+    assert not errors, errors
+
+
+def test_direct_lines_make_no_loop_and_the_delay_table_stays_as_left(page_url):
+    """With three servers the direct line to their column once ran back on itself; the table of delays is folded."""
+    errors = []
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+        page.goto(page_url)
+        page.wait_for_function(LOADED)
+        for count in (1, 2, 3):
+            page.evaluate(LIVE + f"overview.nodes = overview.nodes.slice(0, {count}); renderServers();")
+            back = page.evaluate("""[...document.querySelectorAll('#routeMap path.direct')].map((p) => {
+              let x = -1, back = 0; const all = p.getTotalLength();
+              for (let i = 0; i <= 200; i++) { const at = p.getPointAtLength(all * i / 200).x; back = Math.max(back, x - at); x = at; }
+              return back; })""")
+            assert back and max(back) < 0.5, (count, back)
+        assert not page.is_visible("#routeMap .rdelay-row")
+        page.click("#routeMap .rdelay summary")
+        page.wait_for_function("localStorage.getItem('xf-delays') === '1'")
+        page.evaluate("renderServers()")
+        assert page.locator("#routeMap .rdelay-row:visible").count() == 3
+        above = page.evaluate("$('attention').compareDocumentPosition($('routeMap')) & Node.DOCUMENT_POSITION_FOLLOWING")
+        assert above
+        browser.close()
+    assert not errors, errors

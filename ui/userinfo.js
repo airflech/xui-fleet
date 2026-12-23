@@ -25,7 +25,7 @@ function plural(n, one, few, many) {
 }
 function statLine(st) {
   const box = el('div', 'ustats');
-  const add = (ic, text, title, bad) => { const s = el('span', bad ? 'over' : null); s.appendChild(icon(ic)); s.appendChild(document.createTextNode(text)); s.title = title; box.appendChild(s); };
+  const add = (ic, text, title, bad) => { const s = el('span', 'u-' + ic + (bad ? ' over' : '')); s.appendChild(icon(ic)); s.appendChild(document.createTextNode(text)); s.title = title; box.appendChild(s); };
   add('chart', fmtBytes(st.used) + (st.quota ? ' из ' + fmtBytes(st.quota) : ''), 'Трафик за всё время: отдано ' + fmtBytes(st.up) + ', получено ' + fmtBytes(st.down),
     st.quota && st.used >= st.quota);
   if (st.devices !== null && st.devices !== undefined) {
@@ -36,11 +36,11 @@ function statLine(st) {
   if (st.ips || st.limitIp) add('globe', 'IP ' + st.ips + (st.limitIp ? ' из ' + st.limitIp : ''), 'Разных IP-адресов за последнее время' + (st.limitIp ? ', лимит ' + st.limitIp : ''), overIp);
   if (st.expiry > 0) {
     const days = Math.ceil((st.expiry - Date.now()) / DAY), d = new Date(st.expiry).toLocaleDateString('ru-RU');
-    const s = el('span', days <= 0 ? 'over' : days <= 7 ? 'warn' : null, days <= 0 ? 'истёк ' + d : 'до ' + d);
+    const s = el('span', 'u-until' + (days <= 0 ? ' over' : days <= 7 ? ' warn' : ''), days <= 0 ? 'истёк ' + d : 'до ' + d);
     s.title = days <= 0 ? 'Срок действия закончился' : 'Действует до ' + d + (days <= 7 ? ' — осталось ' + days + ' дн.' : '');
     box.appendChild(s);
   }
-  if (!st.enabled) { const s = el('span', 'over', 'отключён'); box.appendChild(s); }
+  if (!st.enabled) { const s = el('span', 'u-off over', 'отключён'); box.appendChild(s); }
   return box;
 }
 async function loadUserStats() {

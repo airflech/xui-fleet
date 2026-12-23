@@ -483,6 +483,8 @@ def test_a_broken_way_to_a_server_is_loud_on_the_map_and_said_in_words(page_url)
     assert not errors, errors
 
 
+# the page's own first loading is over: its late answer would replace the data that a test puts in
+LOADED = "typeof overview !== 'undefined' && overview && overview.configured && live && !liveLoading"
 LIVE = """
   overview.master.prepared = true; overview.nodes = ['de', 'uk', 'nl'].map((n) => ({...overview.nodes[0], name: n, display: n}));
   live = {ready: true, users: {alice: 'https://x.example/s/a', boris: 'https://x.example/s/b'}, online: ['alice'], lastOnline: {},
@@ -502,7 +504,7 @@ def test_the_page_works_from_the_keyboard(page_url):
         page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
         page.route("**/api/user?*", lambda route: route.fulfill(json=USER))
         page.goto(page_url)
-        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.wait_for_function(LOADED)
         page.evaluate(LIVE)
         focused = "document.activeElement.dataset.key || document.activeElement.id"
 
@@ -544,7 +546,7 @@ def test_direct_lines_make_no_loop_and_the_delay_table_stays_as_left(page_url):
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
         page.goto(page_url)
-        page.wait_for_function("typeof overview !== 'undefined' && overview && overview.configured")
+        page.wait_for_function(LOADED)
         for count in (1, 2, 3):
             page.evaluate(LIVE + f"overview.nodes = overview.nodes.slice(0, {count}); renderServers();")
             back = page.evaluate("""[...document.querySelectorAll('#routeMap path.direct')].map((p) => {

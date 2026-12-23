@@ -11,6 +11,7 @@ pub mod legacy;
 pub mod migrate;
 pub mod net;
 pub mod panel;
+pub mod pool;
 pub mod profiles;
 pub mod provision;
 pub mod pyjson;

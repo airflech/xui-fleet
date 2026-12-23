@@ -502,6 +502,11 @@ pub trait Shell: Send + Sync {
     /// Expose `127.0.0.1:remote_port` of the server on a local port, until the tunnel is dropped.
     fn forward(&self, remote_port: u16) -> Result<Tunnel>;
 
+    /// The server still answers on this connection, so it can be used again (see pool.rs).
+    fn alive(&self) -> bool {
+        false
+    }
+
     /// The script's result whatever its exit code.
     fn attempt(&self, script: &str) -> Result<Output> {
         self.exec(script, SILENCE)
@@ -548,6 +553,13 @@ pub trait Shell: Send + Sync {
 impl Shell for Ssh {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn alive(&self) -> bool {
+        // the ping also returns when the connection breaks under it: look again after it
+        let answered =
+            || block(async { timeout(Duration::from_secs(3), self.handle.send_ping()).await });
+        !self.handle.is_closed() && matches!(answered(), Ok(Ok(()))) && !self.handle.is_closed()
     }
 
     /// The script travels over stdin, so no quoting games.

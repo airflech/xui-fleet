@@ -46,6 +46,10 @@ pub struct World {
     pub panel_dead: bool,
     /// Traffic through the entries does not get through.
     pub no_traffic: bool,
+    /// Cloudflare answers the pings of the servers.
+    pub cf_pings: bool,
+    /// Checks with real traffic, by the name of the entry.
+    pub probes: Vec<String>,
     /// Nginx on the master listens where it was told.
     pub gate_fails: bool,
     installed: HashSet<String>,
@@ -68,6 +72,8 @@ impl Default for World {
             down: HashSet::new(),
             panel_dead: false,
             no_traffic: false,
+            cf_pings: false,
+            probes: vec![],
             gate_fails: false,
             installed: HashSet::new(),
             gate: String::new(),
@@ -210,6 +216,7 @@ impl World {
             "/xray/warp/reg" => return Ok(warp_account("ru")),
             "/xray/testOutbound" => {
                 let o: Value = serde_json::from_str(form["outbound"].as_str().unwrap()).unwrap();
+                self.probes.push(o.s("tag"));
                 return Ok(self.test_outbound(&o));
             }
             "/nodes/list" => return Ok(json!(self.nodes)),
@@ -516,6 +523,9 @@ impl World {
             ),
             (&["ping"], "1.5\n2.5\n"),
         ];
+        if self.cf_pings && s.contains("ping -c 10") {
+            return ok("5.0\n7.0\n6.0\n");
+        }
         if s.starts_with("cat /a.pem") {
             return ok(CERT);
         }

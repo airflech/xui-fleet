@@ -40,6 +40,9 @@ function liveDue() {
     && document.visibilityState === 'visible' && !document.querySelector('dialog[open]');
 }
 setInterval(() => { paintLiveAge(); if (liveDue() && Date.now() - liveAt >= LIVE_EVERY) loadLive(true); }, 5000);
+// The lines of the map stand still while another program is in front (see app.css).
+const away = () => document.documentElement.classList.toggle('away', !document.hasFocus());
+addEventListener('blur', away); addEventListener('focus', away); away();
 document.addEventListener('visibilitychange', () => { if (liveDue() && Date.now() - liveAt >= LIVE_EVERY) loadLive(true); });
 
 async function refresh() {

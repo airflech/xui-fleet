@@ -11,6 +11,7 @@ use std::{
 };
 use xui_fleet_core::{
     config::SshConfig,
+    pool,
     ssh::{is_unreachable, route, Shell, Target},
     state::State,
 };
@@ -250,4 +251,57 @@ fn a_real_server() {
         .unwrap()
         .iter()
         .any(|m| m.contains("снова доступен")));
+}
+
+#[test]
+fn one_connection_for_several_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    if tool("sshd").is_none() || tool("ssh-keygen").is_none() {
+        eprintln!("пропущено: нет sshd");
+        return;
+    }
+    keygen(&dir.join("client"), "ed25519");
+    keygen(&dir.join("host_ed"), "ed25519");
+    let state = State::open(&dir.join("state.json")).unwrap();
+    let srv = sshd(dir, &["host_ed"]).unwrap();
+    let t = target(dir, srv.port, &state);
+    let logins = Arc::new(Mutex::new(0));
+    let count = logins.clone();
+    let connect = pool::keep(Arc::new(move |t: &Target| {
+        *count.lock().unwrap() += 1;
+        Ok(Box::new(t.connect_plain()?))
+    }));
+    let made = || *logins.lock().unwrap();
+    let ok = |t: &Target| assert_eq!(connect(t).unwrap().run("echo ok").unwrap(), "ok\n");
+
+    ok(&t);
+    ok(&t);
+    // two at once share it, and the end of one does not close the other
+    let (a, b) = (connect(&t).unwrap(), connect(&t).unwrap());
+    drop(a);
+    assert_eq!(b.run("echo ok").unwrap(), "ok\n");
+    drop(b);
+    assert_eq!(made(), 1);
+
+    // a server reached through the master is not kept
+    let mut far = t.clone();
+    far.name = "node".into();
+    let master = t.clone();
+    far.jump = Some(Arc::new(move || master.clone()));
+    ok(&far);
+    ok(&far);
+    assert_eq!(made(), 3);
+
+    // another login is another connection: here the remembered host key was forgotten
+    state.drop_key("srv", "ssh_host_key").unwrap();
+    ok(&t);
+    assert_eq!(made(), 4);
+    ok(&t);
+    assert_eq!(made(), 4);
+
+    // the server closed it (a restart, a computer that slept): a new one by itself, no error
+    connect(&t).unwrap().attempt("kill $PPID").ok();
+    ok(&t);
+    assert_eq!(made(), 5);
 }

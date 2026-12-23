@@ -10,6 +10,7 @@ use crate::{
     engine::{Fleet, RemoveMaster},
     geo,
     history::{self, History},
+    pool,
     profiles::{app_dir, Profiles},
     reconcile::Report,
     ssh::Connect,
@@ -50,6 +51,8 @@ pub struct App {
     data_lock: Mutex<()>,
     pub job: Job,
     connect: Connect,
+    /// The same for the page and the background checks: several reads in a row share one connection.
+    reads: Connect,
     desktop: Box<dyn Desktop>,
     /// Legs seen down by the page's own checks (this computer → a server, RU → a server), since when: the map says how long a
     /// route has been broken; history (every 5 minutes) knows longer failures.
@@ -80,6 +83,7 @@ impl App {
             profiles: Profiles::new(base),
             data_lock: Mutex::default(),
             job: Job::load(),
+            reads: pool::keep(connect.clone()),
             connect,
             desktop,
             seen_down: Mutex::default(),
@@ -112,7 +116,11 @@ impl App {
     }
 
     pub fn fleet(&self, log: &Log) -> Result<Fleet> {
-        let mut fleet = Fleet::open(&self.path(), log.clone(), self.connect.clone())?;
+        self.open_fleet(log, &self.connect)
+    }
+
+    fn open_fleet(&self, log: &Log, connect: &Connect) -> Result<Fleet> {
+        let mut fleet = Fleet::open(&self.path(), log.clone(), connect.clone())?;
         if self.job.running() {
             fleet.purpose = self.job.title(); // e.g. "Название сервера de-fra-2" becomes the backup's reason
         }
@@ -120,7 +128,7 @@ impl App {
     }
 
     fn quiet_fleet(&self) -> Result<Fleet> {
-        self.fleet(&no_log())
+        self.open_fleet(&no_log(), &self.reads)
     }
 
     fn state(&self) -> Result<State> {

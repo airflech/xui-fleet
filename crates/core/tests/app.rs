@@ -196,6 +196,31 @@ fn a_repaired_warp_is_seen_at_once() {
 }
 
 #[test]
+fn warp_is_not_probed_more_than_needed() {
+    let n = ready();
+    let probes = |pings: bool, prefix: &str| {
+        n.world().cf_pings = pings;
+        n.world().probes.clear();
+        n.post("/api/warp/fix", json!({"name": "de"}));
+        let w = n.world();
+        w.probes.iter().filter(|t| t.starts_with(prefix)).count()
+    };
+    let warp = || n.get("/api/live")["warp"].clone();
+    // no ping to Cloudflare: the difference from the same way without WARP, the better of two tries
+    assert!(probes(false, "warp-base") > 0);
+    assert_eq!(warp()["nodes"]["de"], 40);
+    // the ping says what WARP adds: nothing to compare with, and one passed try is enough
+    assert_eq!(probes(true, "warp-base"), 0);
+    assert_eq!(probes(true, "warp-probe"), 1);
+    assert_eq!(
+        (&warp()["nodes"]["de"], &warp()["added"]["de"]),
+        (&json!(40), &json!(6)),
+        "{}",
+        warp()
+    );
+}
+
+#[test]
 fn the_life_of_a_user() {
     let n = ready();
     n.post("/api/user", json!({"name": "боб", "comment": "друг"}));

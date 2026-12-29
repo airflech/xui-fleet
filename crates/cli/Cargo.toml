@@ -16,7 +16,7 @@ path = "src/main.rs"
 xui-fleet-core.workspace = true
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
-rpassword = "7"
+rpassword = "8"
 serde_json = "1"
 
 [dev-dependencies]
